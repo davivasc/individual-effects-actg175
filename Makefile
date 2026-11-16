@@ -9,6 +9,7 @@ env:
 
 data:
 	$(RUN) python scripts/01_data.py
+	$(RUN) python scripts/01b_plausible_rho.py
 
 analysis: data
 

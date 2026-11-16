@@ -38,8 +38,17 @@ forest:
   min_samples_leaf: 20
   heterogeneity_alpha: 0.05
 
-# Measurement error of a single CD4 count, used for the plausible range of rho.
-# Filled at M1 once the source has been verified and approved.
+# Measurement error of a single CD4 count, as a coefficient of variation (CV),
+# used for the plausible range of rho. See PLAN.md for the conversion to sigma_e.
+# STATUS: proposed at M1, pending the author's approval.
 measurement_error:
-  sigma_e: null
-  source: null
+  candidates:
+    - role: primary
+      cv: 0.137
+      source: "Raboud et al., J Acquir Immune Defic Syndr Hum Retrovirol 1995;10 Suppl 2:S67-73 (PMID 7552516): short-term CV of CD4 count, laboratory plus physiologic"
+    - role: sensitivity_low
+      cv: 0.053
+      source: "Same paper, laboratory share only: 15% of the variance, 0.137 * sqrt(0.15)"
+    - role: sensitivity_high
+      cv: 0.25
+      source: "Hughes et al., J Infect Dis 1994;169:28-36 (PMID 7903975): average within-subject CV, untreated asymptomatic subjects"
