@@ -1,8 +1,8 @@
-.PHONY: all env data analysis figures test lint
+.PHONY: all env data analysis figures docs report test lint
 
 RUN = PYTHONPATH=src uv run
 
-all: env data analysis figures test
+all: env data analysis figures docs test
 
 env:
 	uv sync
@@ -20,6 +20,14 @@ analysis: data
 
 figures: analysis
 	$(RUN) python scripts/05_figures.py
+
+# README.md and report/report.tex, filled with the numbers in results/.
+docs: figures
+	$(RUN) python scripts/06_report.py
+
+# The PDF report; needs tectonic (https://tectonic-typesetting.github.io).
+report: docs
+	cd report && tectonic report.tex
 
 test:
 	$(RUN) pytest

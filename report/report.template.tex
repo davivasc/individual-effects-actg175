@@ -1,0 +1,319 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[margin=2.1cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage[font=small,labelfont=bf,skip=4pt]{caption}
+\usepackage[hidelinks]{hyperref}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\graphicspath{{../figures/}}
+\setlist{nosep,leftmargin=1.4em}
+\titlespacing*{\section}{0pt}{9pt}{3pt}
+\titlespacing*{\subsection}{0pt}{6pt}{2pt}
+\setlength{\parskip}{3pt}
+\setlength{\parindent}{0pt}
+\setlength{\textfloatsep}{8pt}
+\setlength{\floatsep}{6pt}
+\setlength{\intextsep}{6pt}
+\renewcommand{\topfraction}{0.95}
+\renewcommand{\bottomfraction}{0.95}
+\renewcommand{\textfraction}{0.05}
+\renewcommand{\floatpagefraction}{0.9}
+
+\title{\vspace{-1.2cm}What can a randomized trial tell us about the effect of a treatment on one specific patient?\\[2pt]
+\large Bounds, rank preservation and breakdown points on ACTG 175}
+\author{Davi Araujo}
+\date{November 2026}
+
+\begin{document}
+\maketitle
+\vspace{-0.6cm}
+
+\begin{abstract}
+\noindent A randomized trial identifies the average effect of a treatment, not its effect on a given
+patient. On the ACTG 175 HIV trial (ZDV + ddI versus ZDV alone, <<n_sample>> patients) the
+probability that the CD4 count rises by week 20 increases by <<tau_all>> (95\% CI <<tau_all_ci>>),
+while the share of patients who individually benefit is only bounded, between <<pns_lower_all>> and
+<<pns_upper_all>>, and harm to as many as <<harm_upper_all_pct>> cannot be excluded. Sharper
+individual statements require an assumption on the dependence $\rho$ between a patient's two
+potential outcomes. Under a Gaussian copula I compute, by subgroup and by patient, the value of
+$\rho$ at which a verdict flips, and read it against a range of $\rho$ derived from published
+variability of CD4 counts. The exercise is methodological, uses a 1990s trial of superseded
+therapies and is not clinical guidance. Two of its results limit what it shows, and are reported as
+such.
+\end{abstract}
+
+\section{Introduction}
+
+Let $Y(1)$ and $Y(0)$ be a patient's outcomes with and without the treatment. Only one is observed,
+so the trial identifies each marginal distribution and hence the average effect
+$\tau = E[Y(1)] - E[Y(0)]$, but not the joint distribution. Questions such as ``did this patient
+benefit?'' belong to the third layer of Pearl's hierarchy and are not answered by experimental data
+alone \cite{bareinboim2022}. Following the vocabulary of \cite{rahman2026}, two uncertainties are
+kept apart throughout: \emph{sample uncertainty}, which shrinks with more patients, and
+\emph{nonID uncertainty}, which does not.
+
+The analysis has three levels. Level~1 uses randomization only and reports bounds. Level~2 adds an
+explicit dependence assumption and asks how far each individual conclusion survives when the
+assumption is relaxed. Level~3 is a simulation calibrated on the real margins, in which only the
+unidentified dependence is invented. The analysis plan (outcomes, subgroups, thresholds, expected
+results) was written, dated and committed before any comparison between arms.
+
+Treating the dependence between potential outcomes as a sensitivity parameter is existing work
+\cite{heckman1997,fan2010,masten2020,wu2024,bodik2025,bodik2026,chaoge2026,cai2022}. What is done
+here is narrower: a closed-form critical value of $\rho$ per patient, read against a range derived
+from measurement variability, on a public trial with open code.
+
+\section{Setup}
+
+For a binary outcome with arm rates $p_1$ and $p_0$, the probability of benefit is
+$\mathrm{PNS} = P(Y(1)=1, Y(0)=0)$ and the probability of harm is $P(Y(1)=0, Y(0)=1)$; their
+difference is $\tau = p_1 - p_0$. With experimental data the sharp bounds \cite{tian2000} are
+\[
+\max(0, p_1 - p_0) \;\le\; \mathrm{PNS} \;\le\; \min(p_1, 1 - p_0),
+\qquad U - L = \min(p_1, p_0, 1 - p_1, 1 - p_0).
+\]
+The probabilities of necessity and sufficiency \cite{pearl1999} are
+$\mathrm{PN} = \mathrm{PNS}/p_1$, for a treated patient with a good outcome, and
+$\mathrm{PS} = \mathrm{PNS}/(1 - p_0)$, for a control patient with a bad outcome.
+
+\textbf{Copula.} Let $(U_1, U_0)$ follow a Gaussian copula $C_\rho$ and $Y(t) = 1\{U_t > 1 - p_t\}$.
+Then $\mathrm{PNS}(\rho) = p_1 - C_\rho(p_1, p_0)$, which decreases from $U$ at $\rho=-1$ to $L$ at
+$\rho = 1$ (rank preservation \cite{wu2025}); the binary data cannot distinguish any two values of
+$\rho$. The \emph{binary breakdown point} $\rho_c$ is the largest $\rho$ with
+$\mathrm{PN}(\rho) \ge 0.5$ (likewise for PS): the treatment was more likely than not necessary if
+and only if $\rho \le \rho_c$.
+
+\textbf{Continuous outcome.} For a treated patient with observed value $y$ in subgroup $g$, let
+$z = \Phi^{-1}(F_1(y))$ and $a = \Phi^{-1}(F_0(y))$, with $F_t$ the empirical distribution in arm
+$t$. Then
+\[
+P(Y(0) < y \mid y, \rho) = \Phi\!\left(\frac{a - \rho z}{\sqrt{1 - \rho^2}}\right),
+\qquad \text{benefit more likely than not} \iff a - \rho z \ge 0 ,
+\]
+so the verdict flips at most once, at $\rho^* = a/z$; the control case is symmetric. At $\rho = 1$
+this is the rank-preserved effect $y - F_0^{-1}(F_1(y))$.
+
+\textbf{Plausible range.} If the measured outcome is a biological response plus independent
+measurement error, the correlation between the two measured potential outcomes is at most
+$r_g = \sqrt{r_{g1} r_{g0}}$, with $r_{gt} = 1 - \sigma_e^2/\mathrm{Var}(\Delta \mid g, t)$ the
+reliability in arm $t$. With a coefficient of variation of <<cv_primary>> for one CD4 count
+\cite{raboud1995}, $r$ is <<r_primary>> by subgroup; with <<cv_sensitivity_low>> it is
+<<r_sensitivity_low>>, and with <<cv_sensitivity_high>> \cite{hughes1994} it is
+<<r_sensitivity_high>>. The range used is $[0, r]$; the lower end is an assumption. Each conclusion
+is classified by whether it holds on the whole range, on part of it or nowhere. Intervals are
+percentile bootstrap intervals (<<n_bootstrap>> resamples, stratified by subgroup and arm).
+
+\section{Data}
+
+ACTG 175 \cite{hammer1996} from the UCI repository has <<n_raw>> patients; the two arms used are
+ZDV alone (<<n_control>>) and ZDV + ddI (<<n_treated>>). The primary outcome is whether the CD4
+count rose between baseline and week 20 (pooled event rate <<event_rate_up>>); the continuous
+outcome is the change $\Delta$ in cells/mm$^3$. Subgroups are prior antiretroviral treatment by
+baseline CD4 above or below <<cut>> (tertiles left a cell of <<smallest_tertile_cell>> patients,
+below the pre-specified minimum of <<min_cell>>). The largest standardized mean difference at
+baseline is <<max_smd>>. No post-randomization variable is used as a covariate.
+
+\section{Results}
+
+\subsection{Level 1: what the trial alone says}
+
+\begin{table}[!htb]
+\centering\small
+\resizebox{\textwidth}{!}{<<t2_tex_raw>>}
+\caption{Arm rates, average effect and Tian--Pearl bounds for ``CD4 rose by week 20''.}
+\label{tab:level1}
+\end{table}
+
+The average effect is positive in every subgroup (Table~\ref{tab:level1}), with no detectable
+heterogeneity at this sample size (Cochran's Q, $p = <<het_p_up>>$; for $\Delta$,
+$p = <<het_p_delta>>$); a causal forest \cite{wager2018,athey2019} agrees with the simple
+differences. The mean change in CD4 is <<delta_diff_all>> cells/mm$^3$ higher with the combination
+(<<delta_diff_all_ci>>). Yet the probability of benefit is only known to lie between
+<<pns_lower_all>> and <<pns_upper_all>>; accounting for sampling error as well, between
+<<pns_conservative_all>> (lower confidence limit of $L$ to upper confidence limit of $U$, in the
+spirit of \cite{imbens2004}). Figure~\ref{fig:f1} shows the point: $\tau$ is the same for every
+$\rho$, the probability of benefit is not.
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.82\textwidth]{F1_tau_fixed_pns_not.pdf}
+\caption{The average effect is identified; the probability of benefit moves with $\rho$ across the
+whole identification interval.}
+\label{fig:f1}
+\end{figure}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.8\textwidth]{F5_effects_and_bounds.pdf}
+\caption{Average effect, probability of benefit and probability of harm by subgroup.}
+\label{fig:f5}
+\end{figure}
+
+\subsection{Level 2: breakdown points}
+
+\textbf{Binary, by subgroup.} Of the <<verdicts_total>> verdicts (PN and PS in four subgroups),
+<<verdicts_settled>> do not depend on $\rho$ and are settled by the bounds; the other
+<<verdicts_flip>> flip at $\rho_c$ (Table~\ref{tab:rhoc}, Figure~\ref{fig:f4a}). Between
+<<verdicts_whole_low>> and <<verdicts_whole_high>> verdicts hold on the whole plausible range,
+depending on the measurement error assumed. The intervals of $\rho_c$ are wide, and part of the
+contrast between subgroups is mechanical: at $\rho = 0$, $\mathrm{PN} = 1 - p_0$ and
+$\mathrm{PS} = p_1$, whose levels differ across baseline CD4 strata partly through regression to
+the mean.
+
+\begin{table}[!htb]
+\centering\small
+\resizebox{\textwidth}{!}{<<breakdown_tex_raw>>}
+\caption{Binary breakdown points $\rho_c$, their bootstrap intervals and the share of the plausible
+range $[0, r]$ on which each verdict holds.}
+\label{tab:rhoc}
+\end{table}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.82\textwidth]{F4a_breakdown_binary.pdf}
+\caption{Probabilities of necessity and sufficiency against $\rho$, with the plausible range shaded.}
+\label{fig:f4a}
+\end{figure}
+
+\textbf{Continuous, by patient.} ``Benefit more likely than not'' holds on the whole plausible
+range for <<share_whole>> of patients (<<share_whole_ci>>), for every $\rho$ in $[-1, 1]$ for
+<<share_every>>, on part of the range for <<share_part>> and nowhere for <<share_nowhere>>
+(Figure~\ref{fig:f4b}). This result is less informative than it looks: the whole-range class
+(<<n_whole>> patients) is exactly the set of patients on the favourable side of the other arm's
+median (<<n_favourable>> patients, <<n_exceptions>> exceptions), that is, the verdict at $\rho = 0$.
+It therefore barely depends on the measurement error assumed (<<share_whole_across_cv>>); what
+changes is the split between ``part'' and ``nowhere''. Translating $r$ from the Pearson scale to
+the copula scale moves it by at most <<copula_scale_diff>>.
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.8\textwidth]{F4b_breakdown_continuous.pdf}
+\caption{Robustness classes of the per-patient verdict.}
+\label{fig:f4b}
+\end{figure}
+
+Table~\ref{tab:examples} gives three treated patients chosen by a fixed rule. For the first, the
+conclusion holds whatever the dependence. For the other two, whose CD4 fell, the conclusion that
+they nevertheless benefited holds only if $\rho$ is high enough: the rank-preserved effect is
+positive for all three, but for the third this reading survives on a tenth of the plausible range.
+
+\begin{table}[!htb]
+\centering\small
+\resizebox{\textwidth}{!}{<<examples_tex_raw>>}
+\caption{Three example patients (treated arm). Percentiles are within subgroup.}
+\label{tab:examples}
+\end{table}
+
+Under rank preservation itself, <<rank_positive>> of the imputed effects are positive
+(<<rank_positive_ci>>), their mean matches the subgroup difference in means to within
+<<rank_mean_gap>> cells/mm$^3$, and the share of patients who benefit in the binary sense
+reproduces the lower bound $L$ to within <<binary_link_gap>>. Since $\rho = 1$ lies outside the
+plausible range, these are reference values, not estimates.
+
+\subsection{Level 3: simulation}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.74\textwidth]{F2_sample_vs_nonid.pdf}
+\caption{Sample uncertainty shrinks with $n$; nonID uncertainty does not.}
+\label{fig:f2}
+\end{figure}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.8\textwidth]{F3_ite_guess_error.pdf}
+\caption{Error of two guesses of the individual effect, by the true dependence $\rho$.}
+\label{fig:f3}
+\end{figure}
+
+\textbf{Binary.} Trials simulated with the estimated rates and $\rho \in \{0, 0.5, 1\}$ produce
+statistically indistinguishable estimates of $\tau$, $L$ and $U$ (<<ks_n>> Kolmogorov--Smirnov
+tests, smallest $p = <<ks_min_p>>$). At 1, 10 and 100 times the real sample size, the widths of the
+confidence intervals of $L$ and $U$ fall with log-log slopes of <<slope_ci>>, while $U - L$ has
+slopes of <<slope_width>> (Figure~\ref{fig:f2}). At the real size, sampling uncertainty is still the
+larger of the two in <<n_sampling_dominates>> of the four subgroups.
+
+\textbf{Continuous.} With the empirical distributions of $\Delta$ and an invented $\rho$, two
+guesses of every individual effect are compared with the simulated truth: the rank-preserved effect
+and the subgroup average (Figure~\ref{fig:f3}). At $\rho = 1$ the root mean squared errors are
+<<rmse_rank_1>> and <<rmse_cate_1>> cells/mm$^3$; at $\rho = 0.8$, <<rmse_rank_08>> and
+<<rmse_cate_08>>; at $\rho = 0.5$, <<rmse_rank_05>> and <<rmse_cate_05>>. Within the plausible
+range rank preservation gains at most <<rank_gain_in_range>>, and for
+$\rho \le{}$<<rank_worse_up_to>> it is slightly worse. Both guesses get the sign right for
+<<sign_0>> of patients at $\rho = 0$ and <<sign_1>> at $\rho = 1$, no better than answering
+``benefit'' for everyone.
+
+\section{Discussion}
+
+\textbf{What can be said about one patient.} From the trial alone: the patient belongs to a group
+in which the treatment raises the chance of a CD4 increase by about <<tau_all>>, and in which
+between <<pns_lower_all>> and <<pns_upper_all>> of patients benefit. Nothing more follows without
+an assumption on $\rho$, and more patients would not change that. With the copula and a plausible
+range, some conclusions become robust and others visibly fragile, and the breakdown point says
+which: in the spirit of the E-value \cite{vanderweele2017}, it is one number stating how strong the
+untestable assumption must be for the conclusion to hold.
+
+\textbf{What cannot.} That a given patient benefited or was harmed; that rank preservation holds;
+that the plausible range is right. The per-patient classification turned out to restate a property
+of the margins, and rank preservation adds little accuracy over the subgroup average unless
+$\rho$ is close to 1. I read both as evidence that, in this trial, the individual level contains
+little beyond what the margins and the assumed range of $\rho$ put in.
+
+\textbf{Responder classification and abstention.} The response types of \cite{li2019} (benefit,
+harm, always or never a good outcome) are exactly the cells whose probabilities are bounded here.
+A rule that labels patients as responders could use the classification of Level~2 as an abstention
+criterion: commit only when the verdict holds on the whole plausible range, abstain otherwise. In
+these data that rule would abstain for <<share_not_whole>> of patients in the primary analysis.
+
+\section{Limitations}
+
+\begin{itemize}
+\item \emph{Selection after randomization.} The trial randomized 2,467 patients; the public file
+has <<n_raw>> and its documentation does not explain the difference, so randomization may not be
+intact in the analysed sample. Effects are by intention to treat (<<off_treatment>> of patients
+went off treatment).
+\item \emph{Small subgroups and plug-in bounds.} Intervals are wide, and the percentile bootstrap
+can undercover near the corners of the min and max; more rigorous estimators exist \cite{kallus2022}.
+\item \emph{Copula family and threshold.} $\rho_c$ and $\rho^*$ measure robustness within Gaussian
+copulas and for the pre-specified threshold 0.5, not against every form of dependence.
+\item \emph{Plausible range.} A heuristic from an additive error model; $r$ ranges from
+<<r_min_all>> to <<r_max_all>> across published values of CD4 variability, it
+bounds a Pearson correlation and not exactly the copula parameter, and the lower end 0 is assumed.
+\item \emph{``Individual''} means within subgroup, given the own outcome; no other covariate
+enters. The outcome is a week-20 snapshot, two of the four arms are used, and the subgroups share
+the baseline CD4 with the outcome (regression to the mean).
+\item \emph{Literature.} The closest papers were read in part; no claim of priority is made.
+\item \emph{External validity.} A 1990s trial with superseded therapies: not clinical guidance.
+\end{itemize}
+
+{\small
+\begin{thebibliography}{99}
+\setlength{\itemsep}{0pt}
+\bibitem{athey2019} Athey S, Tibshirani J, Wager S. Generalized random forests. \emph{Annals of Statistics} 47, 1148--1178, 2019.
+\bibitem{bareinboim2022} Bareinboim E, Correa JD, Ibeling D, Icard T. On Pearl's hierarchy and the foundations of causal inference. In \emph{Probabilistic and Causal Inference: The Works of Judea Pearl}, 507--556, ACM, 2022.
+\bibitem{bodik2025} Bodik J, Huang Y, Yu B. Cross-world assumption and refining prediction intervals for individual treatment effects. arXiv:2507.12581, 2025.
+\bibitem{bodik2026} Bodik J. Retrospective counterfactual prediction by conditioning on the factual outcome: a cross-world approach. arXiv:2603.27320, 2026.
+\bibitem{cai2022} Cai M, van Buuren S, Vink G. How to relate potential outcomes: estimating individual treatment effects under a given specified partial correlation. arXiv:2208.12931, 2022.
+\bibitem{chaoge2026} Chaoge J, Han K, Liu F, Wu P. Probabilities of causation for continuous outcomes: bounds and identification. arXiv:2605.01883, 2026.
+\bibitem{fan2010} Fan Y, Park SS. Sharp bounds on the distribution of treatment effects and their statistical inference. \emph{Econometric Theory} 26(3), 931--951, 2010.
+\bibitem{hammer1996} Hammer SM, Katzenstein DA, Hughes MD, et al. A trial comparing nucleoside monotherapy with combination therapy in HIV-infected adults with CD4 cell counts from 200 to 500 per cubic millimeter. \emph{New England Journal of Medicine} 335(15), 1081--1090, 1996.
+\bibitem{heckman1997} Heckman JJ, Smith J, Clements N. Making the most out of programme evaluations and social experiments: accounting for heterogeneity in programme impacts. \emph{Review of Economic Studies} 64(4), 487--535, 1997.
+\bibitem{hughes1994} Hughes MD, Stein DS, Gundacker HM, Valentine FT, Phair JP, Volberding PA. Within-subject variation in CD4 lymphocyte count in asymptomatic human immunodeficiency virus infection: implications for patient monitoring. \emph{Journal of Infectious Diseases} 169(1), 28--36, 1994.
+\bibitem{imbens2004} Imbens GW, Manski CF. Confidence intervals for partially identified parameters. \emph{Econometrica} 72, 1845--1857, 2004.
+\bibitem{kallus2022} Kallus N. What's the harm? Sharp bounds on the fraction negatively affected by treatment. \emph{Advances in Neural Information Processing Systems} 35, 2022.
+\bibitem{li2019} Li A, Pearl J. Unit selection based on counterfactual logic. \emph{Proceedings of IJCAI}, 1793--1799, 2019.
+\bibitem{masten2020} Masten MA, Poirier A. Inference on breakdown frontiers. \emph{Quantitative Economics} 11(1), 41--111, 2020.
+\bibitem{pearl1999} Pearl J. Probabilities of causation: three counterfactual interpretations and their identification. \emph{Synthese} 121, 93--149, 1999.
+\bibitem{raboud1995} Raboud JM, Haley L, Montaner JS, Murphy C, Januszewska M, Schechter MT. Quantification of the variation due to laboratory and physiologic sources in CD4 lymphocyte counts of clinically stable HIV-infected individuals. \emph{Journal of Acquired Immune Deficiency Syndromes and Human Retrovirology} 10 Suppl 2, S67--73, 1995.
+\bibitem{rahman2026} Rahman MM, Jiang Z, Hasson H, Kocaoglu M. Uncertainty-aware causal decision making via effect bound decomposition. arXiv:2601.22736, 2026.
+\bibitem{tian2000} Tian J, Pearl J. Probabilities of causation: bounds and identification. \emph{Annals of Mathematics and Artificial Intelligence} 28, 287--313, 2000.
+\bibitem{vanderweele2017} VanderWeele TJ, Ding P. Sensitivity analysis in observational research: introducing the E-value. \emph{Annals of Internal Medicine} 167(4), 268--274, 2017.
+\bibitem{wager2018} Wager S, Athey S. Estimation and inference of heterogeneous treatment effects using random forests. \emph{Journal of the American Statistical Association} 113(523), 1228--1242, 2018.
+\bibitem{wu2024} Wu P, Ding P, Geng Z, Liu Y. Quantifying individual risk for binary outcomes. arXiv:2402.10537, 2024.
+\bibitem{wu2025} Wu P, Li H, Zheng C, Zeng Y, Chen J, Liu Y, Guo R, Zhang K. Learning counterfactual outcomes under rank preservation. \emph{Advances in Neural Information Processing Systems}, 2025.
+\end{thebibliography}
+}
+
+\end{document}

@@ -254,3 +254,12 @@ copula of the measured outcomes is not exactly Gaussian.
     Hammer et al. 1996.
   - Not verified, so not to be cited: Li, Mao and Pearl 2022; the KDD 2025, ICML 2026,
     IJCAI 2026 and AISTATS 2026 items of the planning document; Alaa et al. 2023.
+- 2026-11-16 (M6 and M7): README and report. Both are rendered by `scripts/06_report.py` from
+  templates in `report/` with the numbers read from `results/` (`src/ite_bounds/report.py`); a
+  test checks that `README.md` matches its template and the results. Sentences worded for the
+  results as they came out (no exception to the median reading, no corner flag, forest agreement
+  in every row) are guarded: the script stops if the results change. Framing as approved by the
+  author on 2026-11-16: the contribution is stated narrowly, the closest papers are listed under
+  related work, and the two results that limit the exercise (the whole-range class restates the
+  verdict at rho = 0; rank preservation gains little within the plausible range) are stated in
+  the main text. The report is compiled with tectonic (`make report`).
