@@ -168,3 +168,34 @@ def mean_difference_table(
         table[f"{name}_lo"] = lower
         table[f"{name}_hi"] = upper
     return table
+
+
+def subgroup_effect_se(frame: pd.DataFrame, outcome: str) -> pd.DataFrame:
+    """Difference in arm means per subgroup with its analytic standard error.
+
+    ``se = sqrt(var_1 / n_1 + var_0 / n_0)`` with sample variances; this covers
+    binary outcomes (difference in rates) and continuous ones alike.
+    """
+    rows = []
+    for label, cell in frame.groupby("subgroup", observed=True):
+        treated = cell.loc[cell["T"] == 1, outcome].to_numpy(dtype=float)
+        control = cell.loc[cell["T"] == 0, outcome].to_numpy(dtype=float)
+        se = np.sqrt(treated.var(ddof=1) / treated.size + control.var(ddof=1) / control.size)
+        rows.append({"subgroup": str(label), "estimate": treated.mean() - control.mean(), "se": se})
+    return pd.DataFrame(rows)
+
+
+def cochran_q(estimates: ArrayLike, standard_errors: ArrayLike) -> dict[str, float]:
+    """Cochran's Q test that several independent estimates share one true value.
+
+    ``Q = sum w_g (est_g - pooled)^2`` with ``w_g = 1 / se_g^2``, compared with a
+    chi-squared distribution on ``G - 1`` degrees of freedom.
+    """
+    from scipy.stats import chi2
+
+    est = np.asarray(estimates, dtype=float)
+    weights = 1.0 / np.asarray(standard_errors, dtype=float) ** 2
+    pooled = float(np.sum(weights * est) / np.sum(weights))
+    q = float(np.sum(weights * (est - pooled) ** 2))
+    df = est.size - 1
+    return {"q": q, "df": float(df), "p_value": float(chi2.sf(q, df)), "pooled": pooled}

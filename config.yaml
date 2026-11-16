@@ -33,6 +33,7 @@ simulation:
   n_repetitions: 300
   sample_size_multipliers: [1, 10, 100]
   rho_values_binary: [0.0, 0.5, 1.0]
+  n_repetitions_bias_check: 3000   # extended check of tau's unbiasedness at the real n
 
 forest:
   n_estimators: 2000

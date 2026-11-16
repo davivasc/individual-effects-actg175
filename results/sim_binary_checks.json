@@ -1,0 +1,65 @@
+{
+  "tau_bias_max_abs": 0.010247264993406668,
+  "tau_bias_max_abs_z": 3.070798455978779,
+  "tau_bias_share_within_2_mc_se": 0.8444444444444444,
+  "ks_tests_first_vs_last_rho": {
+    "n_tests": 45,
+    "min_p_value": 0.09956251966128941,
+    "share_below_0.05": 0.0
+  },
+  "true_pns_inside_bounds_on_grid": true,
+  "true_pns_equals_bound_at_rho_pm1_max_abs_diff": 1.1102230246251565e-16,
+  "loglog_slope_in_n": {
+    "ci_width_lower": {
+      "all patients": -0.499,
+      "experienced / CD4 high": -0.499,
+      "experienced / CD4 low": -0.5,
+      "naive / CD4 high": -0.483,
+      "naive / CD4 low": -0.496
+    },
+    "ci_width_upper": {
+      "all patients": -0.497,
+      "experienced / CD4 high": -0.499,
+      "experienced / CD4 low": -0.493,
+      "naive / CD4 high": -0.491,
+      "naive / CD4 low": -0.498
+    },
+    "width_mean": {
+      "all patients": -0.001,
+      "experienced / CD4 high": 0.001,
+      "experienced / CD4 low": -0.001,
+      "naive / CD4 high": -0.001,
+      "naive / CD4 low": -0.003
+    }
+  },
+  "width_estimate_minus_truth_max_abs": 0.004999642660938386,
+  "tau_bias_extended_check": [
+    {
+      "rho": 0.0,
+      "n": 1054,
+      "repetitions": 3000,
+      "true_tau": 0.21265,
+      "bias": -0.00067,
+      "mc_se": 0.00054,
+      "z": -1.25408
+    },
+    {
+      "rho": 0.5,
+      "n": 1054,
+      "repetitions": 3000,
+      "true_tau": 0.21265,
+      "bias": -8e-05,
+      "mc_se": 0.00054,
+      "z": -0.14653
+    },
+    {
+      "rho": 1.0,
+      "n": 1054,
+      "repetitions": 3000,
+      "true_tau": 0.21265,
+      "bias": -0.00026,
+      "mc_se": 0.00054,
+      "z": -0.48252
+    }
+  ]
+}

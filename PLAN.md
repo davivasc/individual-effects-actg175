@@ -156,3 +156,23 @@ copula of the measured outcomes is not exactly Gaussian.
 - 2026-11-16: the author approved the three measurement-error CVs (13.7% primary; 5.3% and 25%
   sensitivity) after seeing the sources and the resulting r per subgroup. No effect estimate had
   been computed at that point. Wording of the table header updated accordingly; values unchanged.
+- 2026-11-16 (after M2, before M3): changes following a critical review of the M2 output.
+  None changes an estimand or a pre-specified threshold.
+  1. Reporting added: besides the three robustness classes, each verdict now also reports the
+     share of the plausible range [0, r] on which it holds, because "part" lumped together
+     verdicts holding on 2% and on 78% of the range.
+  2. Fix: the bootstrap interval of rho_c now orders "holds for no rho" below -1 instead of
+     dropping those resamples (the earlier interval was computed from the remaining ones only).
+  3. Presentation: verdicts that do not depend on rho are labelled as settled by the Tian-Pearl
+     bounds (Level 1), and the number of whole-range verdicts is reported as a span over the
+     three measurement-error assumptions rather than for the primary one only.
+  4. Planned addition for M5: report how far the Pearson-scale bound r is from the
+     Gaussian-copula scale, computed with the empirical margins (an exploratory check gave a
+     difference of at most 0.025).
+- 2026-11-16 (M3): the causal forest's outcome model is a random forest (500 trees); the
+  treatment model is the constant design propensity 0.5. Heterogeneity result recorded in
+  `results/heterogeneity.json`.
+- 2026-11-16 (M4): Part A as planned. Addition: an extended unbiasedness check for tau at the
+  real n (3000 repetitions continuing the main run's random streams), added after the first
+  300 repetitions showed tau 0.004 below truth (2 to 3 Monte Carlo standard errors) for all
+  three values of rho; the extended run shows no bias (|z| < 1.3).

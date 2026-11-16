@@ -13,6 +13,8 @@ data:
 
 analysis: data
 	$(RUN) python scripts/02_level1.py
+	$(RUN) python scripts/02b_forest.py
+	$(RUN) python scripts/03_simulation.py
 
 figures: analysis
 	$(RUN) python scripts/05_figures.py

@@ -27,7 +27,11 @@ def main() -> None:
     breakdown = pd.read_csv(RESULTS / "breakdown_binary.csv")
     curves = pd.read_csv(RESULTS / "curves_binary.csv")
 
+    simulation = pd.read_csv(RESULTS / "sim_binary_summary.csv")
+
     figures = {
+        "F2_sample_vs_nonid": plots.figure_f2(simulation, cut),
+        "F5_effects_and_bounds": plots.figure_f5(level1, cut),
         "F1_tau_fixed_pns_not": plots.figure_f1(level1, curves, cut),
         "F4a_breakdown_binary": plots.figure_f4a(breakdown, curves, cut),
         "one_pager": plots.figure_one_pager(level1, breakdown, curves, cut),
