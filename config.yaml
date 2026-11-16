@@ -27,6 +27,7 @@ rho_grid:
   start: -1.0
   stop: 1.0
   n_points: 21
+  n_points_curves: 201   # finer grid for the analytic curves in the figures
 
 simulation:
   n_repetitions: 300
@@ -40,7 +41,7 @@ forest:
 
 # Measurement error of a single CD4 count, as a coefficient of variation (CV),
 # used for the plausible range of rho. See PLAN.md for the conversion to sigma_e.
-# STATUS: proposed at M1, pending the author's approval.
+# STATUS: approved by the author on 2026-11-16.
 measurement_error:
   candidates:
     - role: primary

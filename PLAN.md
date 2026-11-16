@@ -106,7 +106,7 @@ Measurement error is proportional to the count, so it is specified as a coeffici
 variation (CV) and converted per subgroup and arm:
 `sigma_e^2(g, t) = CV^2 / (1 + CV^2) * mean(cd420^2 | g, t)`.
 
-**Proposed values, pending the author's approval at the M1 stop:**
+**Values, approved by the author on 2026-11-16 (see change log):**
 
 | Role | CV | Source |
 | --- | --- | --- |
@@ -153,3 +153,6 @@ copula of the measured outcomes is not exactly Gaussian.
 ## Change log
 
 - 2026-11-16: version 1.
+- 2026-11-16: the author approved the three measurement-error CVs (13.7% primary; 5.3% and 25%
+  sensitivity) after seeing the sources and the resulting r per subgroup. No effect estimate had
+  been computed at that point. Wording of the table header updated accordingly; values unchanged.
