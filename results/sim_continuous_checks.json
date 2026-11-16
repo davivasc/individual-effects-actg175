@@ -1,0 +1,28 @@
+{
+  "n": 1054,
+  "n_repetitions": 300,
+  "rmse_at_rho_1": {
+    "rank preservation": 32.67917636794211,
+    "subgroup CATE": 50.98485504945302
+  },
+  "rmse_at_rho_0": {
+    "rank preservation": 173.1449103200452,
+    "subgroup CATE": 173.29941137433562
+  },
+  "rmse_at_rho_minus_1": {
+    "rank preservation": 240.9768151840598,
+    "subgroup CATE": 238.8474513646187
+  },
+  "sign_correct_at_rho_1": {
+    "rank preservation": 0.9795635673624289,
+    "subgroup CATE": 0.9815591397849461
+  },
+  "sign_correct_at_rho_0": {
+    "rank preservation": 0.668032890575585,
+    "subgroup CATE": 0.6680297280202403
+  },
+  "largest_rho_where_cate_guess_has_lower_rmse": -0.1,
+  "smallest_rho_where_rank_has_lower_rmse": 0.0,
+  "rank_rmse_is_decreasing_in_rho": true,
+  "cate_rmse_min_over_rho": 50.98485504945302
+}

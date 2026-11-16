@@ -1,0 +1,52 @@
+{
+  "n_patients": 1054,
+  "ties_at_rho_1": 0,
+  "own_score_exactly_zero": 4,
+  "sign_vs_verdict_at_rho_1_disagreements": 4,
+  "ite_rank_exactly_zero": 0,
+  "quantiles_cross_for_patient": 20,
+  "whole_range": 760,
+  "favourable_side_of_other_median": 760,
+  "whole_range_but_not_favourable_side": 0,
+  "favourable_side_but_not_whole_range": 0,
+  "class_shares_all_patients": {
+    "primary": {
+      "pearson_scale": {
+        "whole range": 0.7211,
+        "part": 0.2495,
+        "nowhere": 0.0294
+      },
+      "copula_scale": {
+        "whole range": 0.7201,
+        "part": 0.2543,
+        "nowhere": 0.0256
+      }
+    },
+    "sensitivity_low": {
+      "pearson_scale": {
+        "whole range": 0.7144,
+        "part": 0.277,
+        "nowhere": 0.0085
+      },
+      "copula_scale": {
+        "whole range": 0.7144,
+        "part": 0.278,
+        "nowhere": 0.0076
+      }
+    },
+    "sensitivity_high": {
+      "pearson_scale": {
+        "whole range": 0.7211,
+        "nowhere": 0.1584,
+        "part": 0.1205
+      },
+      "copula_scale": {
+        "whole range": 0.7211,
+        "nowhere": 0.1556,
+        "part": 0.1233
+      }
+    }
+  },
+  "copula_scale_max_abs_difference": 0.023677505312883484,
+  "rank_ite_mean_minus_difference_in_means_max_abs": 1.2916605424997698
+}

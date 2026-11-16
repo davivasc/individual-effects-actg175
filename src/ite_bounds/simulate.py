@@ -1,8 +1,8 @@
 """Level 3: simulation calibrated on the real margins.
 
 Only the dependence rho between the two potential outcomes is invented, because
-it is exactly what the data cannot identify. Part A (binary outcome) lives here;
-Part B (continuous outcome) is added at M5.
+it is exactly what the data cannot identify. Part A uses the binary outcome and
+tests Level 1; Part B uses the continuous outcome and tests Level 2.
 """
 
 from __future__ import annotations
@@ -11,7 +11,7 @@ import numpy as np
 import pandas as pd
 from numpy.typing import ArrayLike, NDArray
 
-from ite_bounds import bounds, copula, level1
+from ite_bounds import bounds, copula, level1, rank
 
 FloatArray = NDArray[np.float64]
 IntArray = NDArray[np.int64]
@@ -253,3 +253,137 @@ def tau_bias_check(
             }
         )
     return pd.DataFrame(rows)
+
+
+# ---------------------------------------------------------------------------
+# Part B: continuous outcome. Margins are the empirical distributions of the real
+# outcome by subgroup and arm; the true individual effect is known by construction.
+# ---------------------------------------------------------------------------
+
+METHODS = ("rank preservation", "subgroup CATE")
+
+
+def simulate_continuous_trial(
+    n: int,
+    group_probs: ArrayLike,
+    margins: list[tuple[FloatArray, FloatArray]],
+    rho: float,
+    rng: np.random.Generator,
+    propensity: float = 0.5,
+) -> dict[str, np.ndarray]:
+    """One simulated two-arm trial with a continuous outcome.
+
+    ``margins[g]`` is ``(treated sample, control sample)`` for subgroup ``g``;
+    ``Y(t) = F_t^{-1}(Phi(Z_t))`` with Hazen quantiles and ``corr(Z_1, Z_0) = rho``.
+    """
+    group_probs = np.asarray(group_probs, dtype=float)
+    group = rng.choice(group_probs.size, size=n, p=group_probs)
+    treated = rng.random(n) < propensity
+    u1, u0 = copula.sample_copula_uniforms(n, rho, rng)
+    y1, y0 = np.empty(n), np.empty(n)
+    for g, (sample_treated, sample_control) in enumerate(margins):
+        members = group == g
+        y1[members] = rank.hazen_quantile(sample_treated, u1[members])
+        y0[members] = rank.hazen_quantile(sample_control, u0[members])
+    return {"group": group, "treated": treated, "y": np.where(treated, y1, y0), "y1": y1, "y0": y0}
+
+
+def ite_estimates(
+    group: IntArray, treated: NDArray[np.bool_], y: FloatArray, n_groups: int
+) -> dict[str, FloatArray]:
+    """Two guesses of every individual effect from the observed data only.
+
+    "rank preservation" applies the Level 2 procedure within subgroup; "subgroup
+    CATE" assigns the subgroup's difference in means to all its members.
+    """
+    by_rank = np.empty(y.size)
+    by_cate = np.empty(y.size)
+    for g in range(n_groups):
+        pos_t = np.flatnonzero((group == g) & treated)
+        pos_c = np.flatnonzero((group == g) & ~treated)
+        ite = rank.rank_preserved_ite(y[pos_t], y[pos_c])
+        by_rank[pos_t], by_rank[pos_c] = ite["ite_treated"], ite["ite_control"]
+        by_cate[np.concatenate([pos_t, pos_c])] = y[pos_t].mean() - y[pos_c].mean()
+    return {METHODS[0]: by_rank, METHODS[1]: by_cate}
+
+
+def run_continuous_simulation(
+    margins: list[tuple[FloatArray, FloatArray]],
+    group_probs: ArrayLike,
+    labels: list[str],
+    *,
+    n: int,
+    rho_values: ArrayLike,
+    n_repetitions: int,
+    seed: int,
+) -> pd.DataFrame:
+    """Part B: error of the two ITE guesses against the simulated truth, per repetition.
+
+    One row per (rho, repetition, subgroup incl. all patients, method) with the
+    mean squared error and the share of patients whose effect has the right sign,
+    ``(estimate > 0) == (truth > 0)``.
+    """
+    n_groups = len(labels)
+    rows = []
+    for i_rho, rho in enumerate(np.asarray(rho_values, dtype=float)):
+        for rep in range(n_repetitions):
+            # Five entries, so these streams never coincide with those of Part A.
+            rng = np.random.default_rng([seed, 2, i_rho, rep, 0])
+            trial = simulate_continuous_trial(n, group_probs, margins, float(rho), rng)
+            truth = trial["y1"] - trial["y0"]
+            estimates = ite_estimates(trial["group"], trial["treated"], trial["y"], n_groups)
+            members = [trial["group"] == g for g in range(n_groups)]
+            members.append(np.ones(n, dtype=bool))
+            for method, estimate in estimates.items():
+                error = (estimate - truth) ** 2
+                right = (estimate > 0) == (truth > 0)
+                for label, mask in zip([*labels, ALL_PATIENTS], members, strict=True):
+                    rows.append(
+                        {
+                            "rho": float(rho),
+                            "rep": rep,
+                            "subgroup": label,
+                            "method": method,
+                            "n": int(mask.sum()),
+                            "mse": float(error[mask].mean()),
+                            "sign_correct": float(right[mask].mean()),
+                            "true_ite_sd": float(truth[mask].std()),
+                            "true_share_positive": float((truth[mask] > 0).mean()),
+                        }
+                    )
+    return pd.DataFrame(rows)
+
+
+def summarize_continuous_simulation(runs: pd.DataFrame) -> pd.DataFrame:
+    """Average the repetitions: RMSE and sign accuracy with Monte Carlo standard errors."""
+    grouped = runs.groupby(["subgroup", "method", "rho"], sort=False)
+    out = grouped.agg(
+        n_repetitions=("rep", "size"),
+        n=("n", "mean"),
+        mse=("mse", "mean"),
+        mse_mc_se=("mse", "sem"),
+        sign_correct=("sign_correct", "mean"),
+        sign_correct_mc_se=("sign_correct", "sem"),
+        true_ite_sd=("true_ite_sd", "mean"),
+        true_share_positive=("true_share_positive", "mean"),
+    ).reset_index()
+    out["rmse"] = np.sqrt(out["mse"])
+    # Delta method for the square root.
+    out["rmse_mc_se"] = out["mse_mc_se"] / (2.0 * out["rmse"])
+    return out
+
+
+def gaussian_mse(rho: ArrayLike, sd_treated: float, sd_control: float) -> dict[str, FloatArray]:
+    """Large-sample MSE of the two guesses when both margins are Gaussian.
+
+    The CATE guess misses by the whole spread of the effect,
+    ``Var(ITE) = sd1^2 + sd0^2 - 2 rho sd1 sd0``. Rank preservation replaces the
+    other world's score by the own one, which costs ``2 (1 - rho) sd0^2`` for a
+    treated patient and ``2 (1 - rho) sd1^2`` for a control; with equal arms the
+    average is ``(1 - rho) (sd1^2 + sd0^2)``. The gap is ``rho (sd1 - sd0)^2``.
+    """
+    rho = np.asarray(rho, dtype=float)
+    return {
+        METHODS[0]: ((1.0 - rho) * (sd_treated**2 + sd_control**2))[()],
+        METHODS[1]: (sd_treated**2 + sd_control**2 - 2.0 * rho * sd_treated * sd_control)[()],
+    }

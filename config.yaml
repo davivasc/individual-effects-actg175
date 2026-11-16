@@ -35,6 +35,9 @@ simulation:
   rho_values_binary: [0.0, 0.5, 1.0]
   n_repetitions_bias_check: 3000   # extended check of tau's unbiasedness at the real n
 
+level2:
+  copula_scale_draws: 200000   # Monte Carlo draws to translate r to the copula scale
+
 forest:
   n_estimators: 2000
   min_samples_leaf: 20

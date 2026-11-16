@@ -14,6 +14,10 @@ ROOT = Path(__file__).resolve().parents[1]
 RESULTS = ROOT / "results"
 
 
+# The forest is fitted in parallel, so sums differ by about 1e-14 between runs;
+# writing 10 significant digits keeps the result files identical across runs.
+
+
 def main() -> None:
     config = yaml.safe_load((ROOT / "config.yaml").read_text())
     sample, _ = data.load_analysis_sample(ROOT, config)
@@ -80,9 +84,9 @@ def main() -> None:
         ).mean()
         summaries.append(summary)
 
-    patients.to_csv(RESULTS / "forest_patient_effects.csv", index=False)
+    patients.to_csv(RESULTS / "forest_patient_effects.csv", index=False, float_format="%.10g")
     forest_summary = pd.concat(summaries, ignore_index=True)
-    forest_summary.to_csv(RESULTS / "forest_subgroups.csv", index=False)
+    forest_summary.to_csv(RESULTS / "forest_subgroups.csv", index=False, float_format="%.10g")
 
     pd.set_option("display.width", 220)
     pd.set_option("display.max_columns", 30)

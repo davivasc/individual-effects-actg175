@@ -3,7 +3,10 @@
 Binary case: PN (was the treatment necessary for this good outcome?) and PS
 (would the treatment have rescued this bad outcome?) as functions of the copula
 parameter rho, and the threshold ``rho_c`` at which the verdict flips.
-The continuous, per-patient breakdown points are added at M5.
+
+Continuous case: for each patient, given the own observed value, the probability
+of benefit as a function of rho and the point ``rho*`` where the verdict "benefit
+more likely than not" flips.
 """
 
 from __future__ import annotations
@@ -11,8 +14,9 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 from numpy.typing import ArrayLike, NDArray
+from scipy.stats import norm
 
-from ite_bounds import copula, level1
+from ite_bounds import copula, level1, rank
 
 FloatArray = NDArray[np.float64]
 
@@ -289,3 +293,155 @@ def binary_curves(
             block[f"{name}_lo"], block[f"{name}_hi"] = level1.percentile_interval(boot, level)
         frames.append(block)
     return pd.concat(frames, ignore_index=True)
+
+
+# ---------------------------------------------------------------------------
+# Continuous outcome: per-patient probability of benefit and breakdown point.
+#
+# Latent scores. For a patient with observed value y, let ``own`` be the normal
+# score of y in the patient's own arm and ``other`` the normal score of y in the
+# other arm's distribution. Under the Gaussian copula:
+#
+#   treated: benefit <=> Y(0) < y <=> Z0 < other, with Z0 | Z1 = own ~ N(rho own, 1 - rho^2)
+#   control: benefit <=> Y(1) > y <=> Z1 > other, with Z1 | Z0 = own ~ N(rho own, 1 - rho^2)
+# ---------------------------------------------------------------------------
+
+
+def benefit_probability(
+    own: ArrayLike, other: ArrayLike, rho: ArrayLike, treated: ArrayLike
+) -> FloatArray:
+    """P(ITE > 0 | own observed value, rho) for treated and control patients.
+
+    Treated: ``Phi((other - rho own) / sqrt(1 - rho^2))``; control: one minus it.
+    At ``rho = +1`` or ``-1`` the limit is used: 1, 0, or 0.5 on an exact tie.
+    """
+    own, other, rho, treated = np.broadcast_arrays(
+        np.asarray(own, float),
+        np.asarray(other, float),
+        np.asarray(rho, float),
+        np.asarray(treated, bool),
+    )
+    gap = other - rho * own
+    interior = np.abs(rho) < 1.0
+    scale = np.sqrt(np.where(interior, 1.0 - rho**2, 1.0))
+    below = norm.cdf(gap / scale)
+    limit = np.where(gap > 0, 1.0, np.where(gap < 0, 0.0, 0.5))
+    below = np.where(interior, below, limit)
+    return np.where(treated, below, 1.0 - below)[()]
+
+
+def verdict_terms(
+    own: ArrayLike, other: ArrayLike, treated: ArrayLike
+) -> tuple[FloatArray, FloatArray]:
+    """Intercept ``c`` and slope ``d`` such that benefit is more likely iff ``c + rho d >= 0``.
+
+    With the 0.5 threshold the verdict is linear in rho: for a treated patient
+    ``other - rho own >= 0`` (c = other, d = -own); for a control patient
+    ``rho own - other >= 0`` (c = -other, d = own).
+    """
+    own = np.asarray(own, dtype=float)
+    other = np.asarray(other, dtype=float)
+    treated = np.asarray(treated, dtype=bool)
+    return np.where(treated, other, -other), np.where(treated, -own, own)
+
+
+def rho_star(c: ArrayLike, d: ArrayLike) -> FloatArray:
+    """Breakdown point of the continuous verdict: the root ``-c / d`` of ``c + rho d``.
+
+    ``nan`` when ``d = 0`` (the verdict does not depend on rho). For a treated
+    patient this is ``a / z``; for a control patient ``a1 / z0``. The verdict holds
+    for ``rho <= rho*`` when ``d < 0`` and for ``rho >= rho*`` when ``d > 0``.
+    """
+    c = np.asarray(c, dtype=float)
+    d = np.asarray(d, dtype=float)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        return np.where(d == 0, np.nan, -c / np.where(d == 0, 1.0, d))[()]
+
+
+def linear_range_share(c: ArrayLike, d: ArrayLike, r_upper: ArrayLike) -> FloatArray:
+    """Share of the plausible range [0, r] on which ``c + rho d >= 0`` holds."""
+    c, d, r_upper = np.broadcast_arrays(
+        np.asarray(c, float), np.asarray(d, float), np.asarray(r_upper, float)
+    )
+    root = rho_star(c, d)
+    root = np.where(np.isnan(root), 0.0, root)
+    held_low = np.clip(root, 0.0, r_upper)  # d < 0: holds on [0, root]
+    held_high = r_upper - np.clip(root, 0.0, r_upper)  # d > 0: holds on [root, r]
+    constant = np.where(c >= 0, r_upper, 0.0)
+    held = np.where(d < 0, held_low, np.where(d > 0, held_high, constant))
+    return (held / r_upper)[()]
+
+
+def holds_for_every_rho(c: ArrayLike, d: ArrayLike) -> NDArray[np.bool_]:
+    """True when the verdict holds for all rho in [-1, 1], i.e. ``c >= |d|``."""
+    return (np.asarray(c, float) >= np.abs(np.asarray(d, float)))[()]
+
+
+def share_class(share: ArrayLike) -> NDArray[np.str_]:
+    """Robustness class from the share of the plausible range: whole, part or nowhere."""
+    share = np.asarray(share, dtype=float)
+    return np.where(share >= 1.0, "whole range", np.where(share > 0.0, "part", "nowhere"))[()]
+
+
+def continuous_scores(y_treated: ArrayLike, y_control: ArrayLike) -> dict[str, FloatArray]:
+    """Normal scores of every patient in the own arm and in the other arm, one group.
+
+    Own-arm scores use mid-ranks; other-arm scores use the clipped mid-distribution
+    function, so no score is infinite.
+    """
+    y_treated = np.asarray(y_treated, dtype=float)
+    y_control = np.asarray(y_control, dtype=float)
+    own_quantile = np.concatenate(
+        [rank.mid_rank_quantiles(y_treated), rank.mid_rank_quantiles(y_control)]
+    )
+    other_quantile = np.concatenate(
+        [rank.mid_ecdf(y_control, y_treated), rank.mid_ecdf(y_treated, y_control)]
+    )
+    treated = np.concatenate(
+        [np.ones(y_treated.size, dtype=bool), np.zeros(y_control.size, dtype=bool)]
+    )
+    return {
+        "treated": treated,
+        "own_quantile": own_quantile,
+        "other_quantile": other_quantile,
+        "own": norm.ppf(own_quantile),
+        "other": norm.ppf(other_quantile),
+    }
+
+
+def implied_pearson(
+    y_treated: ArrayLike, y_control: ArrayLike, rho: float, normals: tuple[FloatArray, FloatArray]
+) -> float:
+    """Pearson correlation of the two potential outcomes under a Gaussian copula.
+
+    Margins are the empirical distributions (Hazen quantiles); ``normals`` is a
+    pair of independent standard normal draws, reused across calls so that the
+    result is a smooth function of rho.
+    """
+    z1, eps = normals
+    z0 = rho * z1 + np.sqrt(max(0.0, 1.0 - rho**2)) * eps
+    y1 = rank.hazen_quantile(y_treated, norm.cdf(z1))
+    y0 = rank.hazen_quantile(y_control, norm.cdf(z0))
+    return float(np.corrcoef(y1, y0)[0, 1])
+
+
+def copula_rho_for_pearson(
+    y_treated: ArrayLike,
+    y_control: ArrayLike,
+    pearson: float,
+    normals: tuple[FloatArray, FloatArray],
+) -> float:
+    """Gaussian-copula rho whose implied Pearson correlation equals ``pearson``.
+
+    The plausible range is derived on the Pearson scale; this translates its
+    upper end to the copula scale for the actual margins. Returns ``nan`` if even
+    rho = 1 cannot reach the requested correlation.
+    """
+    from scipy.optimize import brentq
+
+    top = 1.0 - 1e-9
+    if implied_pearson(y_treated, y_control, top, normals) < pearson:
+        return float("nan")
+    return float(
+        brentq(lambda x: implied_pearson(y_treated, y_control, x, normals) - pearson, 0.0, top)
+    )

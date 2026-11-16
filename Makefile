@@ -15,6 +15,8 @@ analysis: data
 	$(RUN) python scripts/02_level1.py
 	$(RUN) python scripts/02b_forest.py
 	$(RUN) python scripts/03_simulation.py
+	$(RUN) python scripts/03b_simulation_continuous.py
+	$(RUN) python scripts/04_level2.py
 
 figures: analysis
 	$(RUN) python scripts/05_figures.py

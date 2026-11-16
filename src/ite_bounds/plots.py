@@ -79,7 +79,8 @@ def save_figure(fig: Figure, directory: str | Path, name: str) -> None:
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
     fig.savefig(directory / f"{name}.png", bbox_inches="tight")
-    fig.savefig(directory / f"{name}.pdf", bbox_inches="tight")
+    # No creation date, so that rerunning the pipeline leaves the file unchanged.
+    fig.savefig(directory / f"{name}.pdf", bbox_inches="tight", metadata={"CreationDate": None})
 
 
 def _subgroups(table: pd.DataFrame) -> list[str]:
@@ -602,4 +603,307 @@ def figure_f5(level1: pd.DataFrame, cut: float) -> Figure:
     fig.supxlabel("Probability", fontsize=10, y=0.115)
     fig.legend(handles=handles, loc="lower center", ncol=3, bbox_to_anchor=(0.5, 0.0))
     fig.subplots_adjust(left=0.27, right=0.985, top=0.76, bottom=0.25, wspace=0.08)
+    return fig
+
+
+# ---------------------------------------------------------------------------
+# M5: per-patient robustness classes (F4b), simulation of the ITE guesses (F3)
+# and the distribution of rank-preserved effects (appendix).
+# ---------------------------------------------------------------------------
+
+CLASS_COLORS = {
+    "every_rho": "#0072B2",
+    "whole_not_every": "#56B4E9",
+    "part": "#C8C8C8",
+    "nowhere": "#6B6B6B",
+}
+CLASS_LABELS = {
+    "every_rho": "Holds for every ρ in [−1, 1]",
+    "whole_not_every": "Holds on the whole plausible range [0, r], not for every ρ",
+    "part": "Holds on part of the plausible range",
+    "nowhere": "Holds nowhere on the plausible range",
+}
+METHOD_COLORS = {"rank preservation": "#56B4E9", "subgroup CATE": COLORS["tau"]}
+
+
+def _pct(value: float) -> str:
+    return f"{100 * value:.0f}%"
+
+
+def f4b_title(shares: pd.DataFrame, role: str = "primary") -> str:
+    row = shares[
+        (shares["subgroup"] == ALL_PATIENTS) & (shares["arm"] == "both") & (shares["role"] == role)
+    ].iloc[0]
+    return (
+        f"For {_pct(row['share_whole_range'])} of patients, 'benefit more likely than not' "
+        "holds across the whole plausible range of ρ"
+    )
+
+
+def f4b_subtitle(shares: pd.DataFrame, checks: dict, role: str = "primary") -> str:
+    pooled = shares[(shares["subgroup"] == ALL_PATIENTS) & (shares["arm"] == "both")]
+    span = pooled["share_whole_range"]
+    low, high = _pct(span.min()), _pct(span.max())
+    across = f"{low}" if low == high else f"{low} to {high}"
+    same_set = (
+        checks["whole_range_but_not_favourable_side"] == 0
+        and checks["favourable_side_but_not_whole_range"] == 0
+    )
+    reading = (
+        "These are exactly the patients whose own change lies on the favourable side of the "
+        "other arm's median, which is the verdict at ρ = 0."
+        if same_set
+        else "Most of these patients have a change on the favourable side of the other arm's "
+        "median."
+    )
+    text = (
+        "ACTG 175, change in CD4 count from baseline to week 20; verdict per patient, given the "
+        f"patient's own change, within subgroup. {reading} The share is {across} under the three "
+        "assumptions about CD4 measurement error."
+    )
+    return textwrap.fill(text, 118)
+
+
+def figure_f4b(shares: pd.DataFrame, checks: dict, cut: float, role: str = "primary") -> Figure:
+    """F4, panel (b): robustness classes of the per-patient verdict, stacked bars."""
+    table = shares[(shares["arm"] == "both") & (shares["role"] == role)].reset_index(drop=True)
+    labels = [
+        "All patients" if s == ALL_PATIENTS else _panel_title(s, cut) for s in table["subgroup"]
+    ]
+    segments = {
+        "every_rho": table["share_every_rho"].to_numpy(),
+        "whole_not_every": (table["share_whole_range"] - table["share_every_rho"]).to_numpy(),
+        "part": table["share_part"].to_numpy(),
+        "nowhere": table["share_nowhere"].to_numpy(),
+    }
+    fig, ax = plt.subplots(figsize=(10, 4.9))
+    y = np.arange(len(table))[::-1]
+    left = np.zeros(len(table))
+    for name, values in segments.items():
+        ax.barh(
+            y, values, left=left, height=0.62, color=CLASS_COLORS[name], edgecolor="white", lw=2
+        )
+        dark = name in ("every_rho", "nowhere")
+        for yi, start, value in zip(y, left, values, strict=True):
+            if value >= 0.045:
+                ax.text(
+                    start + value / 2,
+                    yi,
+                    _pct(value),
+                    ha="center",
+                    va="center",
+                    color="white" if dark else INK,
+                    fontsize=10,
+                )
+        left = left + values
+    for yi, (_, row) in zip(y, table.iterrows(), strict=True):
+        ax.text(
+            1.015,
+            yi,
+            f"{_pct(row['share_whole_range'])} "
+            f"({_pct(row['share_whole_range_lo'])} to {_pct(row['share_whole_range_hi'])})",
+            ha="left",
+            va="center",
+        )
+    ax.text(1.015, y[0] + 0.62, "Whole range\n(95% CI)", ha="left", va="bottom", color="#4A4A4A")
+    ax.set_yticks(y)
+    ax.set_yticklabels(labels)
+    ax.set_xlim(0, 1)
+    ax.set_xticks([0, 0.25, 0.5, 0.75, 1.0])
+    ax.set_xticklabels(["0%", "25%", "50%", "75%", "100%"])
+    ax.set_xlabel("Share of patients in the subgroup")
+    ax.grid(False)
+    ax.spines["left"].set_visible(False)
+    ax.tick_params(axis="y", length=0)
+    handles = [
+        Patch(facecolor=CLASS_COLORS[name], label=CLASS_LABELS[name]) for name in CLASS_COLORS
+    ]
+    fig.suptitle(
+        f4b_title(shares, role), x=0.012, y=0.985, ha="left", fontsize=12.5, fontweight="bold"
+    )
+    fig.text(
+        0.012,
+        0.915,
+        f4b_subtitle(shares, checks, role),
+        ha="left",
+        va="top",
+        color="#4A4A4A",
+        linespacing=1.4,
+    )
+    fig.legend(handles=handles, loc="lower left", ncol=2, bbox_to_anchor=(0.012, 0.0))
+    fig.subplots_adjust(left=0.245, right=0.83, top=0.70, bottom=0.27)
+    return fig
+
+
+def f3_title(summary: pd.DataFrame) -> str:
+    pooled = summary[summary["subgroup"] == ALL_PATIENTS].pivot(
+        index="rho", columns="method", values="rmse"
+    )
+    ratio = pooled["rank preservation"] / pooled["subgroup CATE"]
+    if ratio.loc[1.0] < 0.8 and ratio.loc[0.5] > 0.95:
+        return "Rank preservation beats the subgroup average only when ρ is close to 1"
+    return "Error of two guesses of the individual effect, by the dependence ρ"
+
+
+def figure_f3(summary: pd.DataFrame, ranges: pd.DataFrame) -> Figure:
+    """F3: RMSE and sign accuracy of the ITE guesses against the simulated truth."""
+    pooled = summary[summary["subgroup"] == ALL_PATIENTS]
+    r_mean = float(ranges["r_primary"].mean())
+    n_rep = int(pooled["n_repetitions"].iloc[0])
+    fig, axes = plt.subplots(1, 2, figsize=(10, 4.9), sharex=True)
+    names = {"rank preservation": "Rank preservation", "subgroup CATE": "Subgroup average effect"}
+    for ax in axes:
+        ax.axvspan(0, r_mean, color=COLORS["range"], alpha=0.18, lw=0)
+    for method, color in METHOD_COLORS.items():
+        block = pooled[pooled["method"] == method].sort_values("rho")
+        style = dict(color=color, lw=2.5 if method == "rank preservation" else 2)
+        if method == "subgroup CATE":
+            style["ls"] = (0, (5, 3))
+        axes[0].plot(block["rho"], block["rmse"], **style)
+        axes[1].plot(block["rho"], block["sign_correct"], **style)
+        end = block.iloc[-1]
+        axes[0].annotate(
+            f"{names[method]}: {end['rmse']:.0f} at ρ = 1",
+            xy=(1.0, end["rmse"]),
+            xytext=(-0.95, 75 if method == "subgroup CATE" else 35),
+            ha="left",
+            va="center",
+            arrowprops=dict(arrowstyle="-", color="#8A8A8A", lw=0.8, shrinkB=4),
+        )
+    reference = pooled[pooled["method"] == "rank preservation"].sort_values("rho")
+    axes[1].plot(
+        reference["rho"], reference["true_share_positive"], color="#8A8A8A", lw=1, ls=(0, (1, 2))
+    )
+    at_zero = reference[reference["rho"] == 0.0].iloc[0]
+    axes[1].annotate(
+        "The two guesses coincide with\nalways answering 'benefit'",
+        xy=(0.0, at_zero["sign_correct"]),
+        xytext=(-0.95, 0.86),
+        ha="left",
+        va="center",
+        arrowprops=dict(arrowstyle="-", color="#8A8A8A", lw=0.8),
+    )
+    axes[0].set_title("Error of the guessed individual effect", loc="left", fontweight="bold")
+    axes[1].set_title("Patients whose effect has the guessed sign", loc="left", fontweight="bold")
+    axes[0].set_ylabel("RMSE (cells/mm³)")
+    axes[0].set_ylim(0, None)
+    axes[1].set_ylim(0.5, 1.0)
+    axes[1].set_yticks([0.5, 0.6, 0.7, 0.8, 0.9, 1.0])
+    axes[1].set_yticklabels(["50%", "60%", "70%", "80%", "90%", "100%"])
+    axes[1].set_ylabel("Share of patients")
+    for ax in axes:
+        ax.set_xticks(RHO_TICKS)
+        ax.set_xticklabels(["−1", "−0.5", "0", "0.5", "1"])
+        ax.set_xlim(-1.03, 1.03)
+    handles = [
+        Line2D(
+            [],
+            [],
+            color=METHOD_COLORS["rank preservation"],
+            lw=2.5,
+            label="Rank preservation (Level 2 procedure)",
+        ),
+        Line2D(
+            [],
+            [],
+            color=METHOD_COLORS["subgroup CATE"],
+            lw=2,
+            ls=(0, (5, 3)),
+            label="Subgroup average effect, used for every patient",
+        ),
+        Line2D(
+            [],
+            [],
+            color="#8A8A8A",
+            lw=1,
+            ls=(0, (1, 2)),
+            label="Share of patients with a truly positive effect",
+        ),
+        Patch(
+            facecolor=COLORS["range"],
+            alpha=0.18,
+            label=f"Plausible range of ρ, [0, r] (mean r = {r_mean:.2f})",
+        ),
+    ]
+    fig.suptitle(f3_title(summary), x=0.012, y=0.985, ha="left", fontsize=14, fontweight="bold")
+    fig.text(
+        0.012,
+        0.915,
+        "Simulated trials with the ACTG 175 distributions of the change in CD4 count and an "
+        f"invented dependence ρ\n(n = {int(pooled['n'].iloc[0]):,}; {n_rep} repetitions per value "
+        "of ρ). The true individual effect is known by construction.",
+        ha="left",
+        va="top",
+        color="#4A4A4A",
+        linespacing=1.4,
+    )
+    fig.supxlabel(RHO_LABEL, fontsize=10, y=0.2)
+    fig.legend(handles=handles, loc="lower center", ncol=2, bbox_to_anchor=(0.5, 0.0))
+    fig.subplots_adjust(left=0.075, right=0.985, top=0.74, bottom=0.31, wspace=0.22)
+    return fig
+
+
+def figure_rank_ite(patients: pd.DataFrame, rank_summary: pd.DataFrame, cut: float) -> Figure:
+    """Appendix: distribution of the rank-preserved individual effects by subgroup."""
+    labels = list(dict.fromkeys(patients["subgroup"]))
+    order = [s for s in rank_summary["subgroup"].unique() if s in labels]
+    low, high = np.quantile(patients["ite_rank"], [0.005, 0.995])
+    bins = np.linspace(np.floor(low / 10) * 10, np.ceil(high / 10) * 10, 41)
+    fig, axes = plt.subplots(2, 2, figsize=(10, 6.6), sharex=True, sharey=True)
+    for ax, label in zip(axes.ravel(), order, strict=True):
+        block = patients[patients["subgroup"] == label]
+        row = rank_summary[(rank_summary["subgroup"] == label) & (rank_summary["arm"] == "both")]
+        row = row.iloc[0]
+        ax.hist(
+            np.clip(block["ite_rank"], bins[0], bins[-1]),
+            bins=bins,
+            color=METHOD_COLORS["rank preservation"],
+            edgecolor="white",
+            lw=0.5,
+        )
+        ax.axvline(0, color="#8A8A8A", lw=1)
+        ax.axvline(row["mean_ite_rank"], color=COLORS["tau"], lw=1.5, ls=(0, (5, 3)))
+        ax.set_title(_panel_title(label, cut), loc="left", fontweight="bold")
+        ax.text(
+            0.98,
+            0.95,
+            f"mean {row['mean_ite_rank']:.0f}\n"
+            f"difference in means {row['difference']:.0f}\n"
+            f"{_pct(row['share_ite_positive_rank'])} above zero",
+            transform=ax.transAxes,
+            ha="right",
+            va="top",
+        )
+    handles = [
+        Patch(
+            facecolor=METHOD_COLORS["rank preservation"],
+            label="Patients (both arms), effect imputed under rank preservation",
+        ),
+        Line2D([], [], color=COLORS["tau"], lw=1.5, ls=(0, (5, 3)), label="Mean"),
+    ]
+    fig.suptitle(
+        "Under rank preservation nearly every imputed individual effect is positive",
+        x=0.012,
+        y=0.99,
+        ha="left",
+        fontsize=14,
+        fontweight="bold",
+    )
+    fig.text(
+        0.012,
+        0.935,
+        "Valid only under rank preservation (ρ = 1), which the plausible range excludes: a "
+        "reference point, not an estimate.\nValues beyond the axis limits are gathered in the "
+        "outermost bars.",
+        ha="left",
+        va="top",
+        color="#4A4A4A",
+        linespacing=1.4,
+    )
+    fig.supxlabel(
+        "Imputed individual effect on the change in CD4 count (cells/mm³)", fontsize=10, y=0.1
+    )
+    fig.supylabel("Number of patients", fontsize=10, x=0.012)
+    fig.legend(handles=handles, loc="lower center", ncol=2, bbox_to_anchor=(0.5, 0.0))
+    fig.subplots_adjust(left=0.075, right=0.985, top=0.83, bottom=0.18, hspace=0.24, wspace=0.06)
     return fig

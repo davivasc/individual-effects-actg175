@@ -176,3 +176,52 @@ copula of the measured outcomes is not exactly Gaussian.
   real n (3000 repetitions continuing the main run's random streams), added after the first
   300 repetitions showed tau 0.004 below truth (2 to 3 Monte Carlo standard errors) for all
   three values of rho; the extended run shows no bias (|z| < 1.3).
+- 2026-11-16 (M5): Level 2 and Part B as planned. Details fixed while implementing:
+  1. Other-arm distribution function: mid-distribution function limited to
+     `[0.5/n, 1 - 0.5/n]`, as in the planning document. Exact ties at rho = 1 (same quantile in
+     both arms) get probability 0.5 and are counted apart; on the real data there are none, and
+     the sign of the rank-preserved ITE disagrees with the verdict at rho = 1 for 4 of 1054
+     patients (between sample points).
+  2. Bootstrap for the class shares: in each Level 1 resample the empirical distributions, the
+     scores of the resampled patients and r are recomputed.
+  3. Example patients are chosen by a fixed rule among treated patients (median outcome of the
+     "every rho" class; share of the plausible range closest to 0.5; closest to 0.1), not by eye.
+  4. Pearson-versus-copula check (announced above): r is translated to the Gaussian-copula
+     scale with the empirical margins by Monte Carlo (200,000 draws). Largest difference 0.024;
+     the class shares change by at most 0.005.
+  5. Addition: appendix figure with the distribution of the rank-preserved ITE (the planning
+     document sends it to the appendix), and in F3 a reference line with the share of patients
+     whose true effect is positive.
+  6. Part B streams use five-entry seeds `[seed, 2, i_rho, repetition, 0]`, distinct from Part A.
+- 2026-11-16 (M5, literature check before claiming anything as original). Identifiers checked
+  through the arXiv and Crossref APIs; the papers were read only in part, so "to our knowledge"
+  statements still need a full reading:
+  - Masten and Poirier, "Inference on breakdown frontiers", Quantitative Economics 11(1), 2020,
+    41-111, doi:10.3982/QE1288: population-level conclusions (ATE, share who benefit).
+  - Wu, Ding, Geng and Liu, "Quantifying individual risk for binary outcomes", arXiv:2402.10537:
+    bounds and a sensitivity analysis for the fraction negatively affected, with the Pearson
+    correlation between the potential outcomes as the sensitivity parameter. Close to our
+    binary Level 1/Level 2 analysis.
+  - Chaoge, Han, Liu and Wu, "Probabilities of causation for continuous outcomes: bounds and
+    identification", arXiv:2605.01883: PN for threshold events of a continuous outcome, copula
+    with the parameter restricted to a range from domain knowledge (rho >= 0 as an example).
+  - Bodik, Huang and Yu, "Cross-world assumption and refining prediction intervals for
+    individual treatment effects", arXiv:2507.12581, and Bodik, "Retrospective counterfactual
+    prediction by conditioning on the factual outcome: a cross-world approach",
+    arXiv:2603.27320: the cross-world correlation as a sensitivity parameter bounded by domain
+    knowledge; the second conditions on the unit's own factual outcome under a Gaussian copula.
+  - Cai, van Buuren and Vink, "How to relate potential outcomes: estimating individual
+    treatment effects under a given specified partial correlation", arXiv:2208.12931.
+  - Wu, Li, Zheng, Zeng, Chen, Liu, Guo and Zhang, "Learning counterfactual outcomes under rank
+    preservation", NeurIPS 2025, arXiv:2502.06398 (the Level 2 reference).
+  - Also confirmed: Tian and Pearl 2000 (AMAI 28, 287-313); Imbens and Manski 2004
+    (Econometrica 72, 1845-1857); Fan and Park 2010 (Econometric Theory 26, 931-951); Heckman,
+    Smith and Clements 1997 (RES 64, 487-535); Athey, Tibshirani and Wager 2019 (Annals of
+    Statistics 47, 1148-1178); Ding, Feller and Miratrix 2019 (JASA 114, 304-317); Dawid and
+    Musio 2022 (Annual Review of Statistics and Its Application 9, 261-287).
+  Consequence for the text (M6): sensitivity of individual-level quantities to the dependence
+  between potential outcomes, including a restricted range of rho, is existing work. What this
+  project adds is narrower: the per-patient critical value of rho in closed form, read against
+  a range derived from published CD4 measurement variability, on ACTG 175. In the parts read,
+  none of the papers above reports a per-unit critical value or a range based on measurement
+  error.
