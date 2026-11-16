@@ -1,6 +1,6 @@
 .PHONY: all env data analysis figures test lint
 
-RUN = uv run
+RUN = PYTHONPATH=src uv run
 
 all: env data analysis figures test
 
@@ -12,8 +12,10 @@ data:
 	$(RUN) python scripts/01b_plausible_rho.py
 
 analysis: data
+	$(RUN) python scripts/02_level1.py
 
 figures: analysis
+	$(RUN) python scripts/05_figures.py
 
 test:
 	$(RUN) pytest

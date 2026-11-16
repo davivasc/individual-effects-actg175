@@ -216,3 +216,24 @@ def balance_table(frame: pd.DataFrame, covariates: list[str]) -> pd.DataFrame:
     table["smd"] = (table["mean_treated"] - table["mean_control"]) / pooled_sd
     table.index.name = "covariate"
     return table
+
+
+def build_analysis_sample(raw: pd.DataFrame, config: dict) -> tuple[pd.DataFrame, dict]:
+    """Two-arm sample with outcomes and subgroups, built from the project config."""
+    cfg = config["data"]
+    sample = two_arm_sample(raw, cfg["control_arm"], cfg["treated_arm"])
+    sample = add_outcomes(sample, config["outcomes"]["sensitivity_drop_fraction"])
+    return add_subgroups(
+        sample,
+        min_cell_per_arm=config["subgroups"]["min_cell_per_arm"],
+        n_bins=config["subgroups"]["n_cd4_bins"],
+    )
+
+
+def load_analysis_sample(root: str | Path, config: dict) -> tuple[pd.DataFrame, dict]:
+    """Load the stored raw file (hash-checked) and build the analysis sample."""
+    root = Path(root)
+    cfg = config["data"]
+    recorded = (root / cfg["raw_sha256_file"]).read_text().split()[0]
+    raw = load_actg175(root / cfg["raw_csv"], expected_sha256=recorded)
+    return build_analysis_sample(raw, config)
