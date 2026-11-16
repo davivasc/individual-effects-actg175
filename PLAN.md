@@ -225,3 +225,32 @@ copula of the measured outcomes is not exactly Gaussian.
   a range derived from published CD4 measurement variability, on ACTG 175. In the parts read,
   none of the papers above reports a per-unit critical value or a range based on measurement
   error.
+- 2026-11-16 (before M6): further references checked through Crossref, arXiv and PubMed, for
+  use in the README and the report:
+  - Li and Pearl 2019, "Unit selection based on counterfactual logic", IJCAI 2019, 1793-1799,
+    doi:10.24963/ijcai.2019/248.
+  - Kallus 2022, "What's the harm? Sharp bounds on the fraction negatively affected by
+    treatment", NeurIPS 35, 15996-16009.
+  - Lei and Candes 2021, JRSS-B 83(5), 911-938, doi:10.1111/rssb.12445.
+  - Wager and Athey 2018, JASA 113(523), 1228-1242, doi:10.1080/01621459.2017.1319839.
+  - VanderWeele and Ding 2017, Annals of Internal Medicine 167(4), 268-274.
+  - Bareinboim, Correa, Ibeling and Icard 2022, in "Probabilistic and Causal Inference",
+    507-556, doi:10.1145/3501714.3501743.
+  - Pearl 1999, Synthese 121, 93-149; Pearl 2009, "Causality", 2nd ed., Cambridge University
+    Press, doi:10.1017/CBO9780511803161.
+  - Li and Pearl 2024, "Probabilities of causation with nonbinary treatment and effect",
+    AAAI 38(18), 20465-20472; Li and Pearl 2022, "Probabilities of causation: role of
+    observational data", arXiv:2210.08874.
+  - Makarov 1982, Theory of Probability and Its Applications 26(4), 803-806.
+  - Hammer et al. 1996, NEJM 335(15), 1081-1090 (PMID 8813038); Raboud et al. 1995, JAIDS 10
+    Suppl 2, S67-73 (PMID 7552516); Hughes et al. 1994, J Infect Dis 169(1), 28-36
+    (PMID 7903975).
+  - arXiv:2601.22736 (Rahman, Jiang, Hasson and Kocaoglu): the source of the terms "sample
+    uncertainty" and "nonID uncertainty". Its current title is "Uncertainty-aware causal
+    decision making via effect bound decomposition"; "Decomposing epistemic uncertainty for
+    causal decision making" was the title of version 1. No venue is stated on arXiv, so it is
+    cited as an arXiv preprint, not as ICML 2026.
+  - The UCI page of the dataset gives no DOI and no licence; cite the repository URL and
+    Hammer et al. 1996.
+  - Not verified, so not to be cited: Li, Mao and Pearl 2022; the KDD 2025, ICML 2026,
+    IJCAI 2026 and AISTATS 2026 items of the planning document; Alaa et al. 2023.
