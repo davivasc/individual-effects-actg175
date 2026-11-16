@@ -1,0 +1,3 @@
+outcome,pooled_event_rate,n
+y_up (delta > 0),0.5436432637571158,1054
+y_no_drop (cd420 >= 0.5 * cd40),0.9648956356736242,1054

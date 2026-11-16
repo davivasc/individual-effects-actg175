@@ -1,0 +1,51 @@
+{
+  "sha256": "cf58638c7687764ccb32d037938142518293d505eec349ccec406d4d42ba9532",
+  "n_rows_raw": 2139,
+  "n_per_arm_raw": {
+    "0": 532,
+    "1": 522,
+    "2": 524,
+    "3": 561
+  },
+  "n_two_arm_sample": 1054,
+  "n_treated": 522,
+  "n_control": 532,
+  "treated_share": 0.4952561669829222,
+  "total_missing_values": 0,
+  "constant_columns_two_arm": [
+    "zprior"
+  ],
+  "covariates_used": [
+    "age",
+    "wtkg",
+    "hemo",
+    "homo",
+    "drugs",
+    "karnof",
+    "oprior",
+    "z30",
+    "preanti",
+    "race",
+    "gender",
+    "str2",
+    "symptom",
+    "cd40",
+    "cd80"
+  ],
+  "max_abs_smd": 0.08873894808238572,
+  "off_treatment_share_pooled": 0.3700189753320683,
+  "delta_equal_zero_pooled": 10,
+  "delta_pooled_mean": 18.351992409867172,
+  "delta_pooled_sd": 130.79083876574987,
+  "cd40_pooled_mean": 350.9857685009488,
+  "cd420_pooled_mean": 369.3377609108159,
+  "subgroups": {
+    "requested_bins": 3,
+    "used_bins": 2,
+    "smallest_cell_with_requested_bins": 58,
+    "cd40_cut_points": [
+      340.0
+    ],
+    "min_cell_per_arm": 60
+  }
+}

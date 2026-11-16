@@ -1,0 +1,5 @@
+subgroup,n_control,n_treated
+naive / CD4 low,92,94
+naive / CD4 high,131,119
+experienced / CD4 low,165,179
+experienced / CD4 high,144,130
