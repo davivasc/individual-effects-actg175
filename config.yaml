@@ -1,0 +1,45 @@
+# Central configuration: every seed and tuning constant lives here.
+
+seed: 20261116
+
+data:
+  uci_id: 890
+  raw_csv: data/raw/actg175.csv
+  raw_sha256_file: data/raw/actg175.sha256
+  control_arm: 0        # ZDV alone
+  treated_arm: 1        # ZDV + ddI
+  design_propensity: 0.5
+
+subgroups:
+  min_cell_per_arm: 60  # below this in any arm of any cell, fall back from tertiles to median
+  n_cd4_bins: 3
+
+outcomes:
+  sensitivity_drop_fraction: 0.5   # Y_sens = 1 if cd420 >= 0.5 * cd40
+
+verdict_threshold: 0.5             # "more likely than not"
+
+bootstrap:
+  n_resamples: 1000
+  ci_level: 0.95
+
+rho_grid:
+  start: -1.0
+  stop: 1.0
+  n_points: 21
+
+simulation:
+  n_repetitions: 300
+  sample_size_multipliers: [1, 10, 100]
+  rho_values_binary: [0.0, 0.5, 1.0]
+
+forest:
+  n_estimators: 2000
+  min_samples_leaf: 20
+  heterogeneity_alpha: 0.05
+
+# Measurement error of a single CD4 count, used for the plausible range of rho.
+# Filled at M1 once the source has been verified and approved.
+measurement_error:
+  sigma_e: null
+  source: null
