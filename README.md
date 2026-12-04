@@ -27,11 +27,12 @@ simulation.
    intervals shrink like 1/√n.
 3. **Individual verdicts depend on a dependence ρ that the data cannot identify.** Under a Gaussian
    copula, 2 of 8 subgroup verdicts on necessity and sufficiency
-   are settled by the bounds; the other 6 flip at a breakdown point ρc, and
-   1 to 4 hold across the whole plausible range of ρ,
-   depending on the assumed CD4 measurement error. Per patient, "benefit more likely than not"
-   holds across the plausible range for 72% (68% to 78%), and these are exactly
-   the patients whose own change lies on the favourable side of the other arm's median.
+   are settled by the bounds; the other 6 flip at a breakdown point ρc. Per patient,
+   "benefit more likely than not" holds across the plausible range [0, r] for 72%
+   (68% to 78%). That share is set by the assumed lower end of the range, not by the
+   upper end derived from CD4 measurement error: it is 66% with a lower end of −0.5
+   and 89% with 0.5, but 71% to 72% across the three measurement-error
+   assumptions.
 
 ### What this repository adds, and what it does not
 
@@ -43,8 +44,10 @@ read against a range of ρ derived from published test-retest variability of CD4
 public trial, with all code and a dated analysis plan ([`PLAN.md`](PLAN.md)). Two results are
 deliberately reported as they came out, because they limit what the exercise shows:
 
-- the class "holds on the whole plausible range" coincides with a statement about the margins
-  (the patient's position relative to the other arm's median), so it adds little beyond ρ = 0;
+- wherever the two arms' distributions do not cross at the patient's value, the class "holds on
+  the whole plausible range" is, by construction, the verdict at ρ = 0 (the patient's position
+  relative to the other arm's median); it is therefore set by the assumed lower end of the range,
+  not by the measurement-error upper end (F6);
 - rank preservation improves the guess of an individual effect over the subgroup average by at
   most 7% within the plausible range of ρ.
 
@@ -151,13 +154,45 @@ exactly when a − ρz ≥ 0, so it flips at most once, at ρ* = a/z (symmetrica
 | All patients | 1054 | 61% | 72% (68% to 78%) | 25% | 3% |
 
 
-The whole-range class contains 760 patients; 760 patients lie on the favourable
-side of the other arm's median; the two sets differ by 0 patients. The share is
-71% to 72% under the three measurement-error assumptions; what changes is the split
-between "part" and "nowhere" (3% nowhere in the primary analysis,
-16% with the largest error). Translating r from the Pearson scale to the
-copula scale with the empirical margins moves it by at most 0.024 and the class
-shares by at most 0.005.
+Because the verdict is linear in ρ, it holds on the whole range [0, r] exactly when it holds at
+both ends. Where the treated distribution lies above the control one at the patient's value
+(F0(y) ≥ F1(y) for a treated patient, and symmetrically for a control), holding at ρ = 0 implies
+holding at r, so the whole-range class is the set of patients on the favourable side of the other
+arm's median. This is a consequence of the construction, not a finding. The arms cross at the
+value of 20 patients, and even there the two sets coincide: 760 patients in the
+class, 760 on the favourable side, 0 differences. The upper end r
+only splits the other patients between "part" and "nowhere" (3% nowhere in the
+primary analysis, 16% with the largest error), so the whole-range share is
+71% to 72% under the three measurement-error assumptions. Translating r from the
+Pearson scale to the copula scale with the empirical margins moves it by at most
+0.024 and the class shares by at most 0.005.
+
+**The lower end decides (F6).** The lower end 0 is an assumption, and it is what sets the
+whole-range share. Moving it with r fixed at its primary value (all patients):
+
+| Lower end | Whole range (95% CI) | Part | Nowhere | Whole range, CV 25% |
+| --- | --- | --- | --- | --- |
+| −0.50 | 66% (62% to 69%) | 31% | 3% | 66% |
+| −0.25 | 67% (64% to 72%) | 30% | 3% | 67% |
+| 0.00 | 72% (68% to 78%) | 25% | 3% | 72% |
+| 0.25 | 82% (74% to 86%) | 15% | 3% | – (some r below it) |
+| 0.50 | 89% (83% to 93%) | 8% | 3% | – (some r below it) |
+
+
+The share of verdicts that hold nowhere stays at 3% for every lower end,
+because those verdicts hold only above r. The lower end decides "whole range" against "part"; the
+upper end decides "part" against "nowhere".
+
+![F6: lower end of the plausible range and per-patient ranges of the probability of benefit](figures/F6_lower_end_and_intervals.png)
+
+**Per-patient range of the probability of benefit.** The verdict uses the threshold 0.5. The
+probability itself is not monotone in ρ, but its exact range over [0, r] is available in closed
+form: (a − ρz)/√(1 − ρ²) has a single critical point, ρ = z/a, so the extremes lie at the two ends
+or there. Over the primary range the probability moves by a median of 0.14 (10th to
+90th percentile: 0.04 to 0.43). For 25% of patients, exactly the
+"part" class, the range contains 0.5; for 52% the probability of benefit is at least 0.7
+throughout. With the smallest measurement error (r near 1) the median range widens to
+0.27.
 
 Three treated patients, chosen by a fixed rule (see `PLAN.md`):
 
@@ -233,12 +268,13 @@ and 98% at ρ = 1, which is what answering "benefit" for everyone achieves.
   within that family, not against every form of dependence. The threshold 0.5 is a pre-specified
   choice, and results change with it.
 - **The plausible range of ρ is a heuristic.** It comes from an additive error model and a
-  literature value of the measurement variability; the lower end 0 is an assumption; r bounds a
+  literature value of the measurement variability; the lower end 0 is an assumption, and it is the
+  end that decides which per-patient verdicts hold on the whole range (F6); r bounds a
   Pearson correlation, which is not exactly the copula parameter; and r ranges from
   0.25 to 0.97 depending on the variability assumed.
 - **Individual information comes from the copula.** Without it, the bounds on P(benefit | y) for a
   patient are trivial; at ρ = 0 the verdict depends only on the position of y relative to the other
-  arm's median, and the whole-range class turned out to be that same statement.
+  arm's median, and wherever the arms do not cross the whole-range class is that same statement.
 - **"Individual" means within subgroup, given the own outcome.** No other covariate of the patient
   enters the distributions used.
 - **Rank preservation is not testable** with these data; the Level 2 point effects hold only under
@@ -256,8 +292,10 @@ and 98% at ρ = 1, which is what answering "benefit" for everyone achieves.
 - Conformal intervals for the continuous individual effect (Lei and Candès 2021).
 - Non-binary outcomes and treatments (Li and Pearl 2024).
 - Time-varying treatments and longitudinal data.
-- Other copula families, and a plausible range of ρ taken from cross-over or repeated-measurement
-  data, as in Bodik, Huang and Yu (2025).
+- Other copula families, and a plausible range of ρ, above all its lower end, taken from
+  cross-over or repeated-measurement data, as in Bodik, Huang and Yu (2025).
+- Per-patient bounds that use the patient's own covariates rather than the subgroup only
+  (Kallus 2022).
 - Application to Brazilian public health data (SUS) with a suitable design.
 
 ## Related work
@@ -293,6 +331,6 @@ Data and measurement variability
 ## Data citation and license
 
 Data: AIDS Clinical Trials Group Study 175, UCI Machine Learning Repository,
-<https://archive.ics.uci.edu/dataset/890/aids+clinical+trials+group+study+175>, from Hammer et al.
-(1996). Code: MIT license, see [`LICENSE`](LICENSE). This file is generated from
+<https://doi.org/10.24432/C5ZG8F>, from Hammer et al. (1996); the UCI page refers licensing to the
+original study record (ClinicalTrials.gov NCT00000625). Code: MIT license, see [`LICENSE`](LICENSE). This file is generated from
 `report/README.template.md` by `scripts/06_report.py`; edit the template, not this file.

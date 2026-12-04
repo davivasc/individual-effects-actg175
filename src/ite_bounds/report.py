@@ -150,6 +150,27 @@ def classes_compact(shares: pd.DataFrame, cut: float, role: str = "primary") -> 
     )
 
 
+def lower_end_compact(lower_end: pd.DataFrame, config: dict) -> pd.DataFrame:
+    """Robustness classes (all patients) for a few lower ends of the plausible range."""
+    pooled = lower_end[lower_end["subgroup"] == ALL]
+    rows = []
+    for value in config["level2"]["lower_end_table"]:
+        at = pooled[np.isclose(pooled["lower"], value)].set_index("role")
+        main = at.loc["primary"]
+        high = at.loc["sensitivity_high", "share_whole_range"]
+        rows.append(
+            {
+                "Lower end": f"{value:.2f}".replace("-", "−"),
+                "Whole range (95% CI)": f"{_pct(main['share_whole_range'])} "
+                f"({_pct(main['share_whole_range_lo'])} to {_pct(main['share_whole_range_hi'])})",
+                "Part": _pct(main["share_part"]),
+                "Nowhere": _pct(main["share_nowhere"]),
+                "Whole range, CV 25%": "– (some r below it)" if np.isnan(high) else _pct(high),
+            }
+        )
+    return pd.DataFrame(rows)
+
+
 def examples_compact(examples: pd.DataFrame, cut: float, role: str = "primary") -> pd.DataFrame:
     rows = []
     for r in examples.itertuples():
@@ -314,6 +335,32 @@ def key_numbers(root: Path) -> dict[str, str]:
     )
     out["classes_md_raw"] = markdown_table(classes_compact(shares, cut))
     out["classes_tex_raw"] = latex_table(classes_compact(shares, cut), "lrrrrr")
+    out["n_crossing"] = str(l2["quantiles_cross_for_patient"])
+    out["n_mismatch_without_crossing"] = str(l2["whole_range_mismatch_without_crossing"])
+
+    # Lower end of the plausible range, and per-patient ranges of P(benefit) (after M7).
+    lower_end = pd.read_csv(results / "level2_lower_end.csv")
+    out["lower_end_md_raw"] = markdown_table(lower_end_compact(lower_end, config))
+    out["lower_end_tex_raw"] = latex_table(lower_end_compact(lower_end, config), "lrrrr")
+    pooled_lower = lower_end[
+        (lower_end["subgroup"] == ALL) & (lower_end["role"] == "primary")
+    ].set_index("lower")
+    for value, tag in ((-0.5, "m05"), (0.0, "0"), (0.5, "05")):
+        out[f"whole_lower_{tag}"] = _pct(pooled_lower.loc[value, "share_whole_range"])
+        out[f"whole_lower_{tag}_ci"] = (
+            f"{_pct(pooled_lower.loc[value, 'share_whole_range_lo'])} to "
+            f"{_pct(pooled_lower.loc[value, 'share_whole_range_hi'])}"
+        )
+    out["nowhere_lower_constant"] = _pct(pooled_lower["share_nowhere"].dropna().iloc[0])
+    intervals = pd.read_csv(results / "level2_benefit_intervals.csv")
+    iv = intervals[(intervals["subgroup"] == ALL) & (intervals["role"] == "primary")].iloc[0]
+    out["p_width_median"] = _f(iv["width_median"])
+    out["p_width_q10"], out["p_width_q90"] = _f(iv["width_q10"]), _f(iv["width_q90"])
+    out["p_straddle"] = _pct(iv["share_straddles_0.5"])
+    out["p_min_07"] = _pct(iv["share_min_at_least_0.7"])
+    iv_low = intervals[(intervals["subgroup"] == ALL) & (intervals["role"] == "sensitivity_low")]
+    out["p_width_median_low_cv"] = _f(iv_low.iloc[0]["width_median"])
+
     examples = pd.read_csv(results / "level2_examples.csv")
     out["examples_md_raw"] = markdown_table(examples_compact(examples, cut))
     out["examples_tex_raw"] = latex_table(examples_compact(examples, cut), "llrrrl")

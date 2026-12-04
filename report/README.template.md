@@ -27,11 +27,12 @@ simulation.
    intervals shrink like 1/√n.
 3. **Individual verdicts depend on a dependence ρ that the data cannot identify.** Under a Gaussian
    copula, <<verdicts_settled>> of <<verdicts_total>> subgroup verdicts on necessity and sufficiency
-   are settled by the bounds; the other <<verdicts_flip>> flip at a breakdown point ρc, and
-   <<verdicts_whole_low>> to <<verdicts_whole_high>> hold across the whole plausible range of ρ,
-   depending on the assumed CD4 measurement error. Per patient, "benefit more likely than not"
-   holds across the plausible range for <<share_whole>> (<<share_whole_ci>>), and these are exactly
-   the patients whose own change lies on the favourable side of the other arm's median.
+   are settled by the bounds; the other <<verdicts_flip>> flip at a breakdown point ρc. Per patient,
+   "benefit more likely than not" holds across the plausible range [0, r] for <<share_whole>>
+   (<<share_whole_ci>>). That share is set by the assumed lower end of the range, not by the
+   upper end derived from CD4 measurement error: it is <<whole_lower_m05>> with a lower end of −0.5
+   and <<whole_lower_05>> with 0.5, but <<share_whole_across_cv>> across the three measurement-error
+   assumptions.
 
 ### What this repository adds, and what it does not
 
@@ -43,8 +44,10 @@ read against a range of ρ derived from published test-retest variability of CD4
 public trial, with all code and a dated analysis plan ([`PLAN.md`](PLAN.md)). Two results are
 deliberately reported as they came out, because they limit what the exercise shows:
 
-- the class "holds on the whole plausible range" coincides with a statement about the margins
-  (the patient's position relative to the other arm's median), so it adds little beyond ρ = 0;
+- wherever the two arms' distributions do not cross at the patient's value, the class "holds on
+  the whole plausible range" is, by construction, the verdict at ρ = 0 (the patient's position
+  relative to the other arm's median); it is therefore set by the assumed lower end of the range,
+  not by the measurement-error upper end (F6);
 - rank preservation improves the guess of an individual effect over the subgroup average by at
   most <<rank_gain_in_range>> within the plausible range of ρ.
 
@@ -131,13 +134,38 @@ exactly when a − ρz ≥ 0, so it flips at most once, at ρ* = a/z (symmetrica
 
 <<classes_md_raw>>
 
-The whole-range class contains <<n_whole>> patients; <<n_favourable>> patients lie on the favourable
-side of the other arm's median; the two sets differ by <<n_exceptions>> patients. The share is
-<<share_whole_across_cv>> under the three measurement-error assumptions; what changes is the split
-between "part" and "nowhere" (<<share_nowhere>> nowhere in the primary analysis,
-<<share_nowhere_high_cv>> with the largest error). Translating r from the Pearson scale to the
-copula scale with the empirical margins moves it by at most <<copula_scale_diff>> and the class
-shares by at most <<copula_scale_class_change>>.
+Because the verdict is linear in ρ, it holds on the whole range [0, r] exactly when it holds at
+both ends. Where the treated distribution lies above the control one at the patient's value
+(F0(y) ≥ F1(y) for a treated patient, and symmetrically for a control), holding at ρ = 0 implies
+holding at r, so the whole-range class is the set of patients on the favourable side of the other
+arm's median. This is a consequence of the construction, not a finding. The arms cross at the
+value of <<n_crossing>> patients, and even there the two sets coincide: <<n_whole>> patients in the
+class, <<n_favourable>> on the favourable side, <<n_exceptions>> differences. The upper end r
+only splits the other patients between "part" and "nowhere" (<<share_nowhere>> nowhere in the
+primary analysis, <<share_nowhere_high_cv>> with the largest error), so the whole-range share is
+<<share_whole_across_cv>> under the three measurement-error assumptions. Translating r from the
+Pearson scale to the copula scale with the empirical margins moves it by at most
+<<copula_scale_diff>> and the class shares by at most <<copula_scale_class_change>>.
+
+**The lower end decides (F6).** The lower end 0 is an assumption, and it is what sets the
+whole-range share. Moving it with r fixed at its primary value (all patients):
+
+<<lower_end_md_raw>>
+
+The share of verdicts that hold nowhere stays at <<nowhere_lower_constant>> for every lower end,
+because those verdicts hold only above r. The lower end decides "whole range" against "part"; the
+upper end decides "part" against "nowhere".
+
+![F6: lower end of the plausible range and per-patient ranges of the probability of benefit](figures/F6_lower_end_and_intervals.png)
+
+**Per-patient range of the probability of benefit.** The verdict uses the threshold 0.5. The
+probability itself is not monotone in ρ, but its exact range over [0, r] is available in closed
+form: (a − ρz)/√(1 − ρ²) has a single critical point, ρ = z/a, so the extremes lie at the two ends
+or there. Over the primary range the probability moves by a median of <<p_width_median>> (10th to
+90th percentile: <<p_width_q10>> to <<p_width_q90>>). For <<p_straddle>> of patients, exactly the
+"part" class, the range contains 0.5; for <<p_min_07>> the probability of benefit is at least 0.7
+throughout. With the smallest measurement error (r near 1) the median range widens to
+<<p_width_median_low_cv>>.
 
 Three treated patients, chosen by a fixed rule (see `PLAN.md`):
 
@@ -192,12 +220,13 @@ and <<sign_1>> at ρ = 1, which is what answering "benefit" for everyone achieve
   within that family, not against every form of dependence. The threshold 0.5 is a pre-specified
   choice, and results change with it.
 - **The plausible range of ρ is a heuristic.** It comes from an additive error model and a
-  literature value of the measurement variability; the lower end 0 is an assumption; r bounds a
+  literature value of the measurement variability; the lower end 0 is an assumption, and it is the
+  end that decides which per-patient verdicts hold on the whole range (F6); r bounds a
   Pearson correlation, which is not exactly the copula parameter; and r ranges from
   <<r_min_all>> to <<r_max_all>> depending on the variability assumed.
 - **Individual information comes from the copula.** Without it, the bounds on P(benefit | y) for a
   patient are trivial; at ρ = 0 the verdict depends only on the position of y relative to the other
-  arm's median, and the whole-range class turned out to be that same statement.
+  arm's median, and wherever the arms do not cross the whole-range class is that same statement.
 - **"Individual" means within subgroup, given the own outcome.** No other covariate of the patient
   enters the distributions used.
 - **Rank preservation is not testable** with these data; the Level 2 point effects hold only under
@@ -215,8 +244,10 @@ and <<sign_1>> at ρ = 1, which is what answering "benefit" for everyone achieve
 - Conformal intervals for the continuous individual effect (Lei and Candès 2021).
 - Non-binary outcomes and treatments (Li and Pearl 2024).
 - Time-varying treatments and longitudinal data.
-- Other copula families, and a plausible range of ρ taken from cross-over or repeated-measurement
-  data, as in Bodik, Huang and Yu (2025).
+- Other copula families, and a plausible range of ρ, above all its lower end, taken from
+  cross-over or repeated-measurement data, as in Bodik, Huang and Yu (2025).
+- Per-patient bounds that use the patient's own covariates rather than the subgroup only
+  (Kallus 2022).
 - Application to Brazilian public health data (SUS) with a suitable design.
 
 ## Related work
@@ -252,6 +283,6 @@ Data and measurement variability
 ## Data citation and license
 
 Data: AIDS Clinical Trials Group Study 175, UCI Machine Learning Repository,
-<https://archive.ics.uci.edu/dataset/890/aids+clinical+trials+group+study+175>, from Hammer et al.
-(1996). Code: MIT license, see [`LICENSE`](LICENSE). This file is generated from
+<https://doi.org/10.24432/C5ZG8F>, from Hammer et al. (1996); the UCI page refers licensing to the
+original study record (ClinicalTrials.gov NCT00000625). Code: MIT license, see [`LICENSE`](LICENSE). This file is generated from
 `report/README.template.md` by `scripts/06_report.py`; edit the template, not this file.

@@ -35,12 +35,14 @@ def main() -> None:
     patients = pd.read_csv(RESULTS / "level2_patients.csv")
     rank_summary = pd.read_csv(RESULTS / "level2_rank_summary.csv")
     level2_checks = json.loads((RESULTS / "level2_checks.json").read_text())
+    lower_end = pd.read_csv(RESULTS / "level2_lower_end.csv")
 
     figures = {
         "F2_sample_vs_nonid": plots.figure_f2(simulation, cut),
         "F5_effects_and_bounds": plots.figure_f5(level1, cut),
         "F3_ite_guess_error": plots.figure_f3(continuous, ranges),
         "F4b_breakdown_continuous": plots.figure_f4b(shares, level2_checks, cut),
+        "F6_lower_end_and_intervals": plots.figure_f6(lower_end, patients),
         "A1_rank_preserved_ite": plots.figure_rank_ite(patients, rank_summary, cut),
         "F1_tau_fixed_pns_not": plots.figure_f1(level1, curves, cut),
         "F4a_breakdown_binary": plots.figure_f4a(breakdown, curves, cut),

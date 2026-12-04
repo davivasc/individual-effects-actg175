@@ -358,18 +358,65 @@ def rho_star(c: ArrayLike, d: ArrayLike) -> FloatArray:
         return np.where(d == 0, np.nan, -c / np.where(d == 0, 1.0, d))[()]
 
 
-def linear_range_share(c: ArrayLike, d: ArrayLike, r_upper: ArrayLike) -> FloatArray:
-    """Share of the plausible range [0, r] on which ``c + rho d >= 0`` holds."""
-    c, d, r_upper = np.broadcast_arrays(
-        np.asarray(c, float), np.asarray(d, float), np.asarray(r_upper, float)
+def linear_interval_share(
+    c: ArrayLike, d: ArrayLike, lower: ArrayLike, upper: ArrayLike
+) -> FloatArray:
+    """Share of the range [lower, upper] of rho on which ``c + rho d >= 0`` holds.
+
+    ``nan`` where the range is empty (``upper <= lower``). Because the verdict is
+    linear in rho, it holds on the whole range exactly when it holds at both ends.
+    """
+    c, d, lower, upper = np.broadcast_arrays(
+        np.asarray(c, float),
+        np.asarray(d, float),
+        np.asarray(lower, float),
+        np.asarray(upper, float),
     )
     root = rho_star(c, d)
     root = np.where(np.isnan(root), 0.0, root)
-    held_low = np.clip(root, 0.0, r_upper)  # d < 0: holds on [0, root]
-    held_high = r_upper - np.clip(root, 0.0, r_upper)  # d > 0: holds on [root, r]
-    constant = np.where(c >= 0, r_upper, 0.0)
+    clipped = np.clip(root, lower, np.maximum(lower, upper))
+    held_low = clipped - lower  # d < 0: holds on [lower, root]
+    held_high = upper - clipped  # d > 0: holds on [root, upper]
+    width = upper - lower
+    constant = np.where(c >= 0, width, 0.0)
     held = np.where(d < 0, held_low, np.where(d > 0, held_high, constant))
-    return (held / r_upper)[()]
+    with np.errstate(divide="ignore", invalid="ignore"):
+        return np.where(width > 0, held / np.where(width > 0, width, 1.0), np.nan)[()]
+
+
+def linear_range_share(c: ArrayLike, d: ArrayLike, r_upper: ArrayLike) -> FloatArray:
+    """Share of the plausible range [0, r] on which ``c + rho d >= 0`` holds."""
+    return linear_interval_share(c, d, 0.0, r_upper)
+
+
+def benefit_probability_range(
+    own: ArrayLike, other: ArrayLike, treated: ArrayLike, lower: ArrayLike, upper: ArrayLike
+) -> tuple[FloatArray, FloatArray]:
+    """Smallest and largest P(ITE > 0 | own value, rho) over rho in [lower, upper].
+
+    The probability is ``Phi(g)`` (treated) or ``1 - Phi(g)`` (control), with
+    ``g(rho) = (other - rho own) / sqrt(1 - rho^2)``. Its derivative has the sign of
+    ``rho other - own``, so ``g`` has a single critical point, ``rho = own / other``;
+    the extremes are therefore at the two ends or at that point, and are exact.
+    """
+    own, other, treated, lower, upper = np.broadcast_arrays(
+        np.asarray(own, float),
+        np.asarray(other, float),
+        np.asarray(treated, bool),
+        np.asarray(lower, float),
+        np.asarray(upper, float),
+    )
+    with np.errstate(divide="ignore", invalid="ignore"):
+        critical = np.where(other != 0, own / np.where(other != 0, other, 1.0), np.nan)
+    inside = (critical > lower) & (critical < upper)
+    candidates = [
+        benefit_probability(own, other, lower, treated),
+        benefit_probability(own, other, upper, treated),
+    ]
+    at_critical = benefit_probability(own, other, np.where(inside, critical, lower), treated)
+    candidates.append(at_critical)
+    stacked = np.stack(candidates)
+    return stacked.min(axis=0)[()], stacked.max(axis=0)[()]
 
 
 def holds_for_every_rho(c: ArrayLike, d: ArrayLike) -> NDArray[np.bool_]:

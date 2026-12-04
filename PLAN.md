@@ -263,3 +263,27 @@ copula of the measured outcomes is not exactly Gaussian.
   related work, and the two results that limit the exercise (the whole-range class restates the
   verdict at rho = 0; rank preservation gains little within the plausible range) are stated in
   the main text. The report is compiled with tectonic (`make report`).
+- 2026-11-17 (after M7, following a review of the finished project). None of these changes an
+  estimand, a pre-specified threshold or a previously reported number.
+  1. Correction: the UCI page of the dataset does give a DOI, 10.24432/C5ZG8F (the entry of
+     2026-11-16 said it gave none). It refers licensing to the original study record
+     (ClinicalTrials.gov NCT00000625). The README and the report now cite the DOI.
+  2. Stated as a consequence of the construction, no longer as a finding: the continuous verdict
+     is linear in rho, so it holds on [0, r] iff it holds at both ends; where the arms do not
+     cross at the patient's value (treated: F0(y) >= F1(y); control: F1(y) <= F0(y)), holding at
+     rho = 0 implies holding at r. The whole-range class is then the set of patients on the
+     favourable side of the other arm's median. Checked on the data
+     (`whole_range_mismatch_without_crossing` = 0) and by a property test.
+  3. Addition, sensitivity to the lower end of the plausible range: classes recomputed on
+     [lower, r] for lower in -1 to 0.75 (step 0.05), with the Level 1 bootstrap resamples
+     (`results/level2_lower_end.csv`, figure F6a, grid in `config.yaml`). Exploratory: the lower
+     end 0 stays the analysis' assumption. Result: the whole-range share is 66% at -0.5, 72% at 0
+     and 89% at 0.5, against 71% to 72% across the three measurement-error CVs; the "nowhere"
+     share (3%) does not depend on the lower end.
+  4. Addition, per-patient range of P(benefit | own value, rho) over [0, r], exact (single
+     critical point at rho = own / other): `p_benefit_min_*`, `p_benefit_max_*` in
+     `results/level2_patients.csv`, summary in `results/level2_benefit_intervals.csv`, figure F6b.
+  5. Figures: in F1 the "rank preservation" label now points at the end of the PNS curve instead
+     of sitting on the tau line; the right panel of F3 (sign accuracy, identical for the two
+     guesses and for always answering "benefit") is replaced by the ratio of the two RMSEs. The
+     sign-accuracy numbers stay in the text.

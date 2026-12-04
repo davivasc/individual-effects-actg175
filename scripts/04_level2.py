@@ -77,12 +77,37 @@ def main() -> None:
     )
     examples = level2.example_patients(patients, primary)
 
+    # Sensitivity to the lower end of the plausible range, and the per-patient range of
+    # P(benefit) over [0, r] (both added after M7; see the PLAN.md change log).
+    grid_cfg = config["level2"]["lower_end_grid"]
+    n_steps = round((grid_cfg["stop"] - grid_cfg["start"]) / grid_cfg["step"])
+    lower_grid = np.round(np.linspace(grid_cfg["start"], grid_cfg["stop"], n_steps + 1), 4)
+    lower_grid = np.union1d(lower_grid, config["level2"]["lower_end_table"])
+    lower_end = level2.lower_end_sensitivity(
+        sample, indices, ranges, range_boot, roles, lower_grid, level
+    )
+    intervals = level2.patient_interval_summary(patients, roles)
+    at_zero = lower_end[
+        (lower_end["subgroup"] == level1.ALL_PATIENTS)
+        & (lower_end["role"] == primary)
+        & (lower_end["lower"] == 0.0)
+    ].iloc[0]
+    pooled_primary = shares[
+        (shares["subgroup"] == level1.ALL_PATIENTS)
+        & (shares["arm"] == "both")
+        & (shares["role"] == primary)
+    ].iloc[0]
+    if abs(at_zero["share_whole_range"] - pooled_primary["share_whole_range"]) > 1e-12:
+        raise RuntimeError("lower-end sensitivity at 0 disagrees with the main classes")
+
     patients.to_csv(RESULTS / "level2_patients.csv", index=False)
     shares.to_csv(RESULTS / "level2_class_shares.csv", index=False)
     rank_summary.to_csv(RESULTS / "level2_rank_summary.csv", index=False)
     link.to_csv(RESULTS / "level2_binary_link.csv", index=False)
     scale.to_csv(RESULTS / "level2_copula_scale.csv", index=False)
     examples.to_csv(RESULTS / "level2_examples.csv", index=False)
+    lower_end.to_csv(RESULTS / "level2_lower_end.csv", index=False)
+    intervals.to_csv(RESULTS / "level2_benefit_intervals.csv", index=False)
     (RESULTS / "level2_checks.json").write_text(json.dumps(checks, indent=2) + "\n")
 
     pd.set_option("display.width", 220)
@@ -103,6 +128,12 @@ def main() -> None:
     print(rank_summary[rank_summary["arm"] == "both"].round(3).to_string(index=False))
     print(link.round(4).to_string(index=False))
     print(scale.round(4).to_string(index=False))
+    table_rows = lower_end[
+        (lower_end["subgroup"] == level1.ALL_PATIENTS)
+        & lower_end["lower"].isin(config["level2"]["lower_end_table"])
+    ]
+    print(table_rows.round(3).to_string(index=False))
+    print(intervals[intervals["subgroup"] == level1.ALL_PATIENTS].round(3).to_string(index=False))
     keep = [
         "example",
         "pidnum",

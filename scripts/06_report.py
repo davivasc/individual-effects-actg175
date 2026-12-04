@@ -16,12 +16,22 @@ def main() -> None:
         "n_exceptions": "0",  # "exactly the patients on the favourable side of the median"
         "n_near_corner": "0",  # "no subgroup is flagged as near a corner"
         "ties_at_one": "0",
+        "n_mismatch_without_crossing": "0",  # the proposition behind the whole-range reading
     }
     for key, expected in fixed_wording.items():
         if numbers[key] != expected:
             raise SystemExit(f"{key} is {numbers[key]}, not {expected}: revise the templates")
     if numbers["forest_agree"].split(" of ")[0] != numbers["forest_agree"].split(" of ")[1]:
         raise SystemExit("the forest no longer agrees in every row: revise the templates")
+    # "Nowhere stays at X% for every lower end" and "the lower end decides".
+    import pandas as pd
+
+    lower_end = pd.read_csv(ROOT / "results" / "level2_lower_end.csv")
+    pooled = lower_end[(lower_end["subgroup"] == report.ALL) & (lower_end["role"] == "primary")]
+    if pooled["share_nowhere"].dropna().nunique() != 1:
+        raise SystemExit("the 'nowhere' share now depends on the lower end: revise the templates")
+    if not report.plots.f6_title(lower_end).startswith("The lower end"):
+        raise SystemExit("the lower end no longer dominates: revise the templates")
     readme = report.render((ROOT / "report" / "README.template.md").read_text(), numbers)
     (ROOT / "README.md").write_text(readme)
     print("wrote README.md")

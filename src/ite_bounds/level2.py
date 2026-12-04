@@ -7,6 +7,8 @@ outcome": no other covariate enters the distributions used here.
 
 from __future__ import annotations
 
+import warnings
+
 import numpy as np
 import pandas as pd
 from numpy.typing import NDArray
@@ -71,11 +73,20 @@ def patient_table(
                 "no_rho": (-c > np.abs(d)),
             }
         )
+        block["p_benefit_at_0"] = breakdown.benefit_probability(
+            scores["own"], scores["other"], 0.0, scores["treated"]
+        )
         for role in roles:
             r = float(ranges.loc[ranges["subgroup"] == labels[g], f"r_{role}"].iloc[0])
             share = breakdown.linear_range_share(c, d, r)
             block[f"share_{role}"] = share
             block[f"class_{role}"] = breakdown.share_class(share)
+            # P(benefit | own value, rho) is not monotone in rho: its exact range on [0, r].
+            p_min, p_max = breakdown.benefit_probability_range(
+                scores["own"], scores["other"], scores["treated"], 0.0, r
+            )
+            block[f"p_benefit_min_{role}"] = p_min
+            block[f"p_benefit_max_{role}"] = p_max
         blocks.append(block)
     return pd.concat(blocks, ignore_index=True).sort_values("row", ignore_index=True)
 
@@ -200,6 +211,112 @@ def level2_tables(
     return class_shares, pd.DataFrame(rows)
 
 
+def lower_end_sensitivity(
+    frame: pd.DataFrame,
+    indices: NDArray[np.int64],
+    ranges: pd.DataFrame,
+    range_boot: dict[str, FloatArray],
+    roles: list[str],
+    lower_grid: FloatArray,
+    level: float = 0.95,
+    outcome: str = "delta",
+) -> pd.DataFrame:
+    """Robustness classes when the lower end of the plausible range is moved.
+
+    The range becomes ``[lower, r_g]`` for every ``lower`` in ``lower_grid``; the
+    upper end keeps its measurement-error value. One row per (role, lower,
+    subgroup incl. all patients) with the shares of the three classes over both
+    arms and a bootstrap interval for the whole-range share (Level 1 resamples,
+    with ``r`` recomputed). Shares are ``nan`` where the range is empty.
+    """
+    labels, positions = _group_positions(frame)
+    y = frame[outcome].to_numpy(dtype=float)
+    lower_grid = np.asarray(lower_grid, dtype=float)
+    n_groups, n_roles, n_lower = len(labels), len(roles), lower_grid.size
+    sizes = np.array([len(t) + len(c) for t, c in positions], dtype=float)
+    weights = np.append(sizes, sizes.sum())
+
+    def one(idx: NDArray[np.int64] | None, b: int | None) -> FloatArray:
+        """Class counts with shape (groups, roles, lower ends, 3 classes)."""
+        counts = np.full((n_groups, n_roles, n_lower, 3), np.nan)
+        for g, (pos_t, pos_c) in enumerate(positions):
+            y_t = y[pos_t] if idx is None else y[idx[pos_t]]
+            y_c = y[pos_c] if idx is None else y[idx[pos_c]]
+            scores = breakdown.continuous_scores(y_t, y_c)
+            c, d = breakdown.verdict_terms(scores["own"], scores["other"], scores["treated"])
+            for i, role in enumerate(roles):
+                r = float(ranges[f"r_{role}"].iloc[g]) if b is None else range_boot[role][b, g]
+                if np.isnan(r):
+                    continue
+                share = breakdown.linear_interval_share(
+                    c[:, None], d[:, None], lower_grid[None, :], r
+                )
+                counts[g, i, :, 0] = np.sum(share >= 1.0, axis=0)
+                counts[g, i, :, 1] = np.sum((share > 0.0) & (share < 1.0), axis=0)
+                counts[g, i, :, 2] = np.sum(share <= 0.0, axis=0)
+                empty = np.isnan(share).any(axis=0)
+                counts[g, i, empty, :] = np.nan
+        pooled = counts.sum(axis=0, keepdims=True)  # nan if any subgroup's range is empty
+        return np.concatenate([counts, pooled], axis=0) / weights[:, None, None, None]
+
+    point = one(None, None)
+    boot = np.stack([one(indices[b], b) for b in range(indices.shape[0])])
+    alpha = (1.0 - level) / 2.0
+    with warnings.catch_warnings():
+        # Empty ranges (lower end above r) give all-nan slices; they stay nan.
+        warnings.simplefilter("ignore", RuntimeWarning)
+        whole_lo = np.nanquantile(boot[..., 0], alpha, axis=0)
+        whole_hi = np.nanquantile(boot[..., 0], 1.0 - alpha, axis=0)
+    # No interval where the point estimate's range is empty.
+    whole_lo = np.where(np.isnan(point[..., 0]), np.nan, whole_lo)
+    whole_hi = np.where(np.isnan(point[..., 0]), np.nan, whole_hi)
+    rows = []
+    for g, label in enumerate([*labels, level1.ALL_PATIENTS]):
+        for i, role in enumerate(roles):
+            for k, lower in enumerate(lower_grid):
+                rows.append(
+                    {
+                        "subgroup": label,
+                        "role": role,
+                        "lower": float(lower),
+                        "share_whole_range": point[g, i, k, 0],
+                        "share_whole_range_lo": whole_lo[g, i, k],
+                        "share_whole_range_hi": whole_hi[g, i, k],
+                        "share_part": point[g, i, k, 1],
+                        "share_nowhere": point[g, i, k, 2],
+                    }
+                )
+    return pd.DataFrame(rows)
+
+
+def patient_interval_summary(patients: pd.DataFrame, roles: list[str]) -> pd.DataFrame:
+    """Summary of the per-patient range of P(benefit) over the plausible range of rho."""
+    rows = []
+    groups = [(s, patients["subgroup"] == s) for s in dict.fromkeys(patients["subgroup"])]
+    groups.append((level1.ALL_PATIENTS, np.ones(len(patients), dtype=bool)))
+    for label, mask in groups:
+        block = patients[mask]
+        for role in roles:
+            p_min, p_max = block[f"p_benefit_min_{role}"], block[f"p_benefit_max_{role}"]
+            width = p_max - p_min
+            rows.append(
+                {
+                    "subgroup": label,
+                    "role": role,
+                    "n": int(len(block)),
+                    "width_median": float(width.median()),
+                    "width_q10": float(width.quantile(0.1)),
+                    "width_q90": float(width.quantile(0.9)),
+                    "share_min_at_least_0.5": float((p_min >= 0.5).mean()),
+                    "share_max_below_0.5": float((p_max < 0.5).mean()),
+                    "share_straddles_0.5": float(((p_min < 0.5) & (p_max >= 0.5)).mean()),
+                    "share_min_at_least_0.7": float((p_min >= 0.7).mean()),
+                    "share_width_above_0.3": float((width > 0.3).mean()),
+                }
+            )
+    return pd.DataFrame(rows)
+
+
 def consistency_checks(patients: pd.DataFrame, primary_role: str) -> dict:
     """Counts behind the statements made about the Level 2 results.
 
@@ -218,8 +335,12 @@ def consistency_checks(patients: pd.DataFrame, primary_role: str) -> dict:
         patients["other"] < patients["own"],
         patients["other"] > patients["own"],
     )
+    # Proposition: where the arms do not cross at the patient's value (treated:
+    # F0(y) >= F1(y); control: F1(y) <= F0(y)), "whole range" on [0, r] is equivalent
+    # to the verdict at rho = 0. Must be 0; the crossing patients are counted below.
     return {
         "n_patients": int(len(patients)),
+        "whole_range_mismatch_without_crossing": int((~crossing & (whole != favourable)).sum()),
         "ties_at_rho_1": int(patients["tie_at_1"].sum()),
         "own_score_exactly_zero": int((patients["own"] == 0).sum()),
         "sign_vs_verdict_at_rho_1_disagreements": int(disagree.sum()),

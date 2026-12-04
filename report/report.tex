@@ -107,7 +107,7 @@ percentile bootstrap intervals (1,000 resamples, stratified by subgroup and arm)
 
 \section{Data}
 
-ACTG 175 \cite{hammer1996} from the UCI repository has 2,139 patients; the two arms used are
+ACTG 175 \cite{hammer1996} from the UCI repository \cite{uci890} has 2,139 patients; the two arms used are
 ZDV alone (532) and ZDV + ddI (522). The primary outcome is whether the CD4
 count rose between baseline and week 20 (pooled event rate 54\%); the continuous
 outcome is the change $\Delta$ in cells/mm$^3$. Subgroups are prior antiretroviral treatment by
@@ -148,7 +148,7 @@ $\rho$, the probability of benefit is not.
 
 \begin{figure}[!htb]
 \centering
-\includegraphics[width=0.82\textwidth]{F1_tau_fixed_pns_not.pdf}
+\includegraphics[width=0.7\textwidth]{F1_tau_fixed_pns_not.pdf}
 \caption{The average effect is identified; the probability of benefit moves with $\rho$ across the
 whole identification interval.}
 \label{fig:f1}
@@ -156,7 +156,7 @@ whole identification interval.}
 
 \begin{figure}[!htb]
 \centering
-\includegraphics[width=0.8\textwidth]{F5_effects_and_bounds.pdf}
+\includegraphics[width=0.72\textwidth]{F5_effects_and_bounds.pdf}
 \caption{Average effect, probability of benefit and probability of harm by subgroup.}
 \label{fig:f5}
 \end{figure}
@@ -191,7 +191,7 @@ range $[0, r]$ on which each verdict holds.}
 
 \begin{figure}[!htb]
 \centering
-\includegraphics[width=0.82\textwidth]{F4a_breakdown_binary.pdf}
+\includegraphics[width=0.7\textwidth]{F4a_breakdown_binary.pdf}
 \caption{Probabilities of necessity and sufficiency against $\rho$, with the plausible range shaded.}
 \label{fig:f4a}
 \end{figure}
@@ -199,16 +199,38 @@ range $[0, r]$ on which each verdict holds.}
 \textbf{Continuous, by patient.} ``Benefit more likely than not'' holds on the whole plausible
 range for 72\% of patients (68\% to 78\%), for every $\rho$ in $[-1, 1]$ for
 61\%, on part of the range for 25\% and nowhere for 3\%
-(Figure~\ref{fig:f4b}). This result is less informative than it looks: the whole-range class
-(760 patients) is exactly the set of patients on the favourable side of the other arm's
-median (760 patients, 0 exceptions), that is, the verdict at $\rho = 0$.
-It therefore barely depends on the measurement error assumed (71\% to 72\%); what
-changes is the split between ``part'' and ``nowhere''. Translating $r$ from the Pearson scale to
-the copula scale moves it by at most 0.024.
+(Figure~\ref{fig:f4b}). This result is less informative than it looks. The verdict is linear in
+$\rho$, so it holds on $[0, r]$ exactly when it holds at both ends; and where the treated
+distribution lies above the control one at the patient's value ($F_0(y) \ge F_1(y)$ for a treated
+patient), holding at $\rho = 0$ implies holding at $r$. The whole-range class is then, by
+construction, the set of patients on the favourable side of the other arm's median: 760
+patients against 760, with 0 exceptions even among the 20
+patients at whose value the arms cross. The measurement-error upper end only splits the rest
+between ``part'' and ``nowhere'', and the whole-range share is 71\% to 72\% under the
+three assumptions. Translating $r$ from the Pearson scale to the copula scale moves it by at most
+0.024.
+
+\textbf{The lower end decides.} The lower end 0 is assumed, and it sets the whole-range share:
+with $r$ fixed, the share is 66\% (62\% to 69\%) for a lower end of
+$-0.5$ and 89\% (83\% to 93\%) for $0.5$, while ``nowhere'' stays at
+3\%, since those verdicts hold only above $r$ (Figure~\ref{fig:f6}a). The
+probability of benefit itself is not monotone in $\rho$; its exact range over $[0, r]$ follows
+because $(a - \rho z)/\sqrt{1 - \rho^2}$ has a single critical point, $\rho = z/a$. It moves by a
+median of 0.14 (10th to 90th percentile 0.04 to 0.43); the range
+contains 0.5 for 25\% of patients, the ``part'' class, and stays above 0.7 for
+52\% (Figure~\ref{fig:f6}b).
 
 \begin{figure}[!htb]
 \centering
-\includegraphics[width=0.8\textwidth]{F4b_breakdown_continuous.pdf}
+\includegraphics[width=0.72\textwidth]{F6_lower_end_and_intervals.pdf}
+\caption{(a) Share of patients whose verdict holds on the whole range, by the assumed lower end of
+the range. (b) Range of each patient's probability of benefit over $[0, r]$.}
+\label{fig:f6}
+\end{figure}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.68\textwidth]{F4b_breakdown_continuous.pdf}
 \caption{Robustness classes of the per-patient verdict.}
 \label{fig:f4b}
 \end{figure}
@@ -243,14 +265,14 @@ plausible range, these are reference values, not estimates.
 
 \begin{figure}[!htb]
 \centering
-\includegraphics[width=0.74\textwidth]{F2_sample_vs_nonid.pdf}
+\includegraphics[width=0.58\textwidth]{F2_sample_vs_nonid.pdf}
 \caption{Sample uncertainty shrinks with $n$; nonID uncertainty does not.}
 \label{fig:f2}
 \end{figure}
 
 \begin{figure}[!htb]
 \centering
-\includegraphics[width=0.8\textwidth]{F3_ite_guess_error.pdf}
+\includegraphics[width=0.62\textwidth]{F3_ite_guess_error.pdf}
 \caption{Error of two guesses of the individual effect, by the true dependence $\rho$.}
 \label{fig:f3}
 \end{figure}
@@ -283,8 +305,9 @@ which: in the spirit of the E-value \cite{vanderweele2017}, it is one number sta
 untestable assumption must be for the conclusion to hold.
 
 \textbf{What cannot.} That a given patient benefited or was harmed; that rank preservation holds;
-that the plausible range is right. The per-patient classification turned out to restate a property
-of the margins, and rank preservation adds little accuracy over the subgroup average unless
+that the plausible range is right. The per-patient classification restates, by construction, a property
+of the margins, and is set by the assumed lower end of $\rho$ rather than by the measured part of
+the range; rank preservation adds little accuracy over the subgroup average unless
 $\rho$ is close to 1. I read both as evidence that, in this trial, the individual level contains
 little beyond what the margins and the assumed range of $\rho$ put in.
 
@@ -307,7 +330,8 @@ can undercover near the corners of the min and max; more rigorous estimators exi
 copulas and for the pre-specified threshold 0.5, not against every form of dependence.
 \item \emph{Plausible range.} A heuristic from an additive error model; $r$ ranges from
 0.25 to 0.97 across published values of CD4 variability, it
-bounds a Pearson correlation and not exactly the copula parameter, and the lower end 0 is assumed.
+bounds a Pearson correlation and not exactly the copula parameter, and the lower end 0, which is
+what decides the per-patient whole-range class, is assumed.
 \item \emph{``Individual''} means within subgroup, given the own outcome; no other covariate
 enters. The outcome is a week-20 snapshot, two of the four arms are used, and the subgroups share
 the baseline CD4 with the outcome (regression to the mean).
@@ -315,7 +339,7 @@ the baseline CD4 with the outcome (regression to the mean).
 \item \emph{External validity.} A 1990s trial with superseded therapies: not clinical guidance.
 \end{itemize}
 
-{\small
+{\footnotesize
 \begin{thebibliography}{99}
 \setlength{\itemsep}{0pt}
 \bibitem{athey2019} Athey S, Tibshirani J, Wager S. Generalized random forests. \emph{Annals of Statistics} 47, 1148--1178, 2019.
@@ -336,6 +360,7 @@ the baseline CD4 with the outcome (regression to the mean).
 \bibitem{raboud1995} Raboud JM, Haley L, Montaner JS, Murphy C, Januszewska M, Schechter MT. Quantification of the variation due to laboratory and physiologic sources in CD4 lymphocyte counts of clinically stable HIV-infected individuals. \emph{Journal of Acquired Immune Deficiency Syndromes and Human Retrovirology} 10 Suppl 2, S67--73, 1995.
 \bibitem{rahman2026} Rahman MM, Jiang Z, Hasson H, Kocaoglu M. Uncertainty-aware causal decision making via effect bound decomposition. arXiv:2601.22736, 2026.
 \bibitem{tian2000} Tian J, Pearl J. Probabilities of causation: bounds and identification. \emph{Annals of Mathematics and Artificial Intelligence} 28, 287--313, 2000.
+\bibitem{uci890} AIDS Clinical Trials Group Study 175. UCI Machine Learning Repository, doi:10.24432/C5ZG8F.
 \bibitem{vanderweele2017} VanderWeele TJ, Ding P. Sensitivity analysis in observational research: introducing the E-value. \emph{Annals of Internal Medicine} 167(4), 268--274, 2017.
 \bibitem{wager2018} Wager S, Athey S. Estimation and inference of heterogeneous treatment effects using random forests. \emph{Journal of the American Statistical Association} 113(523), 1228--1242, 2018.
 \bibitem{wu2024} Wu P, Ding P, Geng Z, Liu Y. Quantifying individual risk for binary outcomes. arXiv:2402.10537, 2024.

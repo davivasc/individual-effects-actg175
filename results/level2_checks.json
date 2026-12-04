@@ -1,5 +1,6 @@
 {
   "n_patients": 1054,
+  "whole_range_mismatch_without_crossing": 0,
   "ties_at_rho_1": 0,
   "own_score_exactly_zero": 4,
   "sign_vs_verdict_at_rho_1_disagreements": 4,

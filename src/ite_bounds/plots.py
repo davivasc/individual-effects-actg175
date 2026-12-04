@@ -121,14 +121,16 @@ def draw_f1(
         n = int(row["n_control"] + row["n_treated"])
         title = _panel_title(label, cut)
         ax.set_title(title if compact else f"{title} (n = {n})", loc="left", fontweight="bold")
+        # The label points at the curve's end (PNS = L at rho = 1), not at the tau line.
         ax.annotate(
             "rank preservation (ρ = 1)",
-            xy=(0.9, row["tau"]),
-            xytext=(0, -5),
+            xy=(1.0, row["pns_lower"]),
+            xytext=(-62, -22),
             textcoords="offset points",
             ha="right",
-            va="top",
+            va="center",
             color="#4A4A4A",
+            arrowprops=dict(arrowstyle="-", color="#8A8A8A", lw=0.8, shrinkB=5),
         )
         ax.text(
             0.97,
@@ -746,7 +748,7 @@ def f3_title(summary: pd.DataFrame) -> str:
 
 
 def figure_f3(summary: pd.DataFrame, ranges: pd.DataFrame) -> Figure:
-    """F3: RMSE and sign accuracy of the ITE guesses against the simulated truth."""
+    """F3: RMSE of the two ITE guesses and their ratio, against the simulated truth."""
     pooled = summary[summary["subgroup"] == ALL_PATIENTS]
     r_mean = float(ranges["r_primary"].mean())
     n_rep = int(pooled["n_repetitions"].iloc[0])
@@ -760,7 +762,6 @@ def figure_f3(summary: pd.DataFrame, ranges: pd.DataFrame) -> Figure:
         if method == "subgroup CATE":
             style["ls"] = (0, (5, 3))
         axes[0].plot(block["rho"], block["rmse"], **style)
-        axes[1].plot(block["rho"], block["sign_correct"], **style)
         end = block.iloc[-1]
         axes[0].annotate(
             f"{names[method]}: {end['rmse']:.0f} at ρ = 1",
@@ -770,27 +771,29 @@ def figure_f3(summary: pd.DataFrame, ranges: pd.DataFrame) -> Figure:
             va="center",
             arrowprops=dict(arrowstyle="-", color="#8A8A8A", lw=0.8, shrinkB=4),
         )
-    reference = pooled[pooled["method"] == "rank preservation"].sort_values("rho")
-    axes[1].plot(
-        reference["rho"], reference["true_share_positive"], color="#8A8A8A", lw=1, ls=(0, (1, 2))
-    )
-    at_zero = reference[reference["rho"] == 0.0].iloc[0]
+    # Right panel: the ratio of the two errors, which the left panel hides at this scale.
+    wide = pooled.pivot(index="rho", columns="method", values="rmse").sort_index()
+    ratio = wide["rank preservation"] / wide["subgroup CATE"]
+    axes[1].axhline(1.0, color=COLORS["tau"], lw=1.2, ls=(0, (5, 3)))
+    axes[1].plot(ratio.index, ratio.to_numpy(), color=METHOD_COLORS["rank preservation"], lw=2.5)
+    inside = ratio[(ratio.index >= 0) & (ratio.index <= r_mean + 1e-9)]
+    best = float(inside.min())
     axes[1].annotate(
-        "The two guesses coincide with\nalways answering 'benefit'",
-        xy=(0.0, at_zero["sign_correct"]),
-        xytext=(-0.95, 0.86),
+        f"Within the plausible range\nthe gain is at most {100 * (1 - best):.0f}%",
+        xy=(float(inside.idxmin()), best),
+        xytext=(-0.95, 0.72),
         ha="left",
         va="center",
         arrowprops=dict(arrowstyle="-", color="#8A8A8A", lw=0.8),
     )
     axes[0].set_title("Error of the guessed individual effect", loc="left", fontweight="bold")
-    axes[1].set_title("Patients whose effect has the guessed sign", loc="left", fontweight="bold")
+    axes[1].set_title(
+        "Rank preservation relative to the subgroup average", loc="left", fontweight="bold"
+    )
     axes[0].set_ylabel("RMSE (cells/mm³)")
     axes[0].set_ylim(0, None)
-    axes[1].set_ylim(0.5, 1.0)
-    axes[1].set_yticks([0.5, 0.6, 0.7, 0.8, 0.9, 1.0])
-    axes[1].set_yticklabels(["50%", "60%", "70%", "80%", "90%", "100%"])
-    axes[1].set_ylabel("Share of patients")
+    axes[1].set_ylim(0.5, 1.1)
+    axes[1].set_ylabel("RMSE ratio, rank / average")
     for ax in axes:
         ax.set_xticks(RHO_TICKS)
         ax.set_xticklabels(["−1", "−0.5", "0", "0.5", "1"])
@@ -810,14 +813,6 @@ def figure_f3(summary: pd.DataFrame, ranges: pd.DataFrame) -> Figure:
             lw=2,
             ls=(0, (5, 3)),
             label="Subgroup average effect, used for every patient",
-        ),
-        Line2D(
-            [],
-            [],
-            color="#8A8A8A",
-            lw=1,
-            ls=(0, (1, 2)),
-            label="Share of patients with a truly positive effect",
         ),
         Patch(
             facecolor=COLORS["range"],
@@ -906,4 +901,135 @@ def figure_rank_ite(patients: pd.DataFrame, rank_summary: pd.DataFrame, cut: flo
     fig.supylabel("Number of patients", fontsize=10, x=0.012)
     fig.legend(handles=handles, loc="lower center", ncol=2, bbox_to_anchor=(0.5, 0.0))
     fig.subplots_adjust(left=0.075, right=0.985, top=0.83, bottom=0.18, hspace=0.24, wspace=0.06)
+    return fig
+
+
+# ---------------------------------------------------------------------------
+# After M7: sensitivity to the lower end of the plausible range, and the
+# per-patient range of P(benefit) over [0, r] (F6).
+# ---------------------------------------------------------------------------
+
+ROLE_STYLES = {
+    "primary": dict(color="#0072B2", lw=2.4, label="CV 13.7% (primary)"),
+    "sensitivity_low": dict(color="#56B4E9", lw=1.6, ls=(0, (5, 3)), label="CV 5.3%"),
+    "sensitivity_high": dict(color="#6B6B6B", lw=1.6, ls=(0, (1, 2)), label="CV 25%"),
+}
+INTERVAL_COLORS = {"whole range": "#0072B2", "part": "#A8A8A8", "nowhere": "#3A3A3A"}
+
+
+def _pooled_lower_end(lower_end: pd.DataFrame, role: str) -> pd.DataFrame:
+    block = lower_end[(lower_end["subgroup"] == ALL_PATIENTS) & (lower_end["role"] == role)]
+    return block.sort_values("lower").set_index("lower")
+
+
+def f6_title(lower_end: pd.DataFrame) -> str:
+    """States that the lower end decides only when the numbers show it."""
+    primary = _pooled_lower_end(lower_end, "primary")["share_whole_range"]
+    by_lower = float(primary.loc[0.5] - primary.loc[-0.5])
+    at_zero = [
+        float(_pooled_lower_end(lower_end, role)["share_whole_range"].loc[0.0])
+        for role in lower_end["role"].unique()
+    ]
+    by_upper = max(at_zero) - min(at_zero)
+    if by_lower > 5 * by_upper:
+        return (
+            "The lower end of the plausible range, not its upper end, decides which verdicts hold"
+        )
+    return "Robust verdicts by the lower end of the plausible range of ρ"
+
+
+def figure_f6(lower_end: pd.DataFrame, patients: pd.DataFrame, role: str = "primary") -> Figure:
+    """F6: (a) whole-range share against the lower end; (b) per-patient P(benefit) ranges."""
+    fig, axes = plt.subplots(1, 2, figsize=(10, 5.0), gridspec_kw={"width_ratios": [1, 1.15]})
+    ax = axes[0]
+    for name, style in ROLE_STYLES.items():
+        block = _pooled_lower_end(lower_end, name)
+        ax.plot(block.index, block["share_whole_range"], **style)
+        if name == role:
+            ax.fill_between(
+                block.index,
+                block["share_whole_range_lo"],
+                block["share_whole_range_hi"],
+                color=style["color"],
+                alpha=0.15,
+                lw=0,
+            )
+    primary = _pooled_lower_end(lower_end, role)
+    ax.axvline(0.0, color=COLORS["muted"], lw=1)
+    ax.annotate(
+        f"used: lower end 0\n{_pct(primary.loc[0.0, 'share_whole_range'])} of patients",
+        xy=(0.0, primary.loc[0.0, "share_whole_range"]),
+        xytext=(-0.97, 0.9),
+        ha="left",
+        va="center",
+        arrowprops=dict(arrowstyle="-", color="#8A8A8A", lw=0.8),
+    )
+    for x in (-0.5, 0.5):
+        ax.plot(x, primary.loc[x, "share_whole_range"], "o", color=ROLE_STYLES[role]["color"], ms=4)
+        ax.annotate(
+            _pct(primary.loc[x, "share_whole_range"]),
+            xy=(x, primary.loc[x, "share_whole_range"]),
+            xytext=(0, 8),
+            textcoords="offset points",
+            ha="center",
+        )
+    ax.set_xlim(-1.02, 0.78)
+    ax.set_ylim(0.5, 1.0)
+    ax.set_yticks([0.5, 0.6, 0.7, 0.8, 0.9, 1.0])
+    ax.set_yticklabels(["50%", "60%", "70%", "80%", "90%", "100%"])
+    ax.set_xlabel("Lower end of the plausible range of ρ")
+    ax.set_ylabel("Patients for whom 'benefit more likely'\nholds on the whole range")
+    ax.set_title("(a) Moving the lower end", loc="left", fontweight="bold")
+    ax.legend(loc="lower right", title="Upper end r from CD4 error", title_fontsize=9.5)
+
+    ax = axes[1]
+    order = patients.sort_values(["p_benefit_at_0", "row"]).reset_index(drop=True)
+    x = np.arange(len(order))
+    classes = order[f"class_{role}"].to_numpy()
+    for name, color in INTERVAL_COLORS.items():
+        mask = classes == name
+        ax.vlines(
+            x[mask],
+            order.loc[mask, f"p_benefit_min_{role}"],
+            order.loc[mask, f"p_benefit_max_{role}"],
+            color=color,
+            lw=0.6,
+            label=f"{name[0].upper()}{name[1:]}",
+        )
+    ax.plot(x, order["p_benefit_at_0"], color=INK, lw=0.9, label="Value at ρ = 0")
+    ax.axhline(0.5, color=COLORS["muted"], lw=1, ls=(0, (1, 2)))
+    ax.set_xlim(-5, len(order) + 5)
+    ax.set_ylim(0, 1)
+    ax.set_xticks([])
+    ax.set_xlabel(f"Patients ({len(order):,}), ordered by P(benefit) at ρ = 0")
+    ax.set_ylabel("P(benefit | own change, ρ) for ρ in [0, r]")
+    ax.set_title(
+        "(b) Range of each patient's probability of benefit", loc="left", fontweight="bold"
+    )
+    ax.grid(False)
+    handles = [
+        Line2D([], [], color=color, lw=3, label=f"{name[0].upper()}{name[1:]}")
+        for name, color in INTERVAL_COLORS.items()
+    ]
+    handles.append(Line2D([], [], color=INK, lw=1, label="Value at ρ = 0"))
+    ax.legend(handles=handles, loc="lower right", title="Verdict on [0, r]", title_fontsize=9.5)
+
+    width = order[f"p_benefit_max_{role}"] - order[f"p_benefit_min_{role}"]
+    fig.suptitle(f6_title(lower_end), x=0.012, y=0.995, ha="left", fontsize=12.5, fontweight="bold")
+    fig.text(
+        0.012,
+        0.925,
+        textwrap.fill(
+            "ACTG 175, change in CD4 count to week 20, per patient within subgroup, Gaussian "
+            "copula. (a) The upper end r barely matters; the lower end, an assumption, moves the "
+            "share widely. (b) Over [0, r] the probability of benefit moves by a median of "
+            f"{width.median():.2f} (10% of patients: more than {width.quantile(0.9):.2f}).",
+            125,
+        ),
+        ha="left",
+        va="top",
+        color="#4A4A4A",
+        linespacing=1.4,
+    )
+    fig.subplots_adjust(left=0.09, right=0.985, top=0.77, bottom=0.12, wspace=0.28)
     return fig
